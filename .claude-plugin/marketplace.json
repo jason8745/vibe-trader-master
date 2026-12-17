@@ -1,0 +1,16 @@
+{
+  "name": "vibe-trader-master",
+  "description": "Taiwan stock strategy research for Claude Code: turn a trading idea into testable rules, adjust it on the chart, backtest with Taiwan costs, and compare across stocks.",
+  "owner": {
+    "name": "jason8745",
+    "url": "https://github.com/jason8745"
+  },
+  "plugins": [
+    {
+      "name": "vibe",
+      "source": "./",
+      "description": "Taiwan stock strategy research and backtesting for Claude Code.",
+      "version": "1.0.0"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+vibe-trader-master
+Copyright (c) 2026 jason8745
+
+本專案以 MIT 授權發布（見 LICENSE）。以下部分另有出處：
+
+1. src/vibe/factors.py 中標示為 qlib158 的因子（klen、kup、klow、close_pos、rsv、cord20、
+   updown_vol20 與 vol_ratio20 的定義方式；updown_vol20 概念取自 VSUMD20，但依收盤漲跌分日），其公式改寫自 Microsoft Qlib 的 Alpha158 因子集，
+   經 HKUDS/Vibe-Trading 重述。Qlib 以 Apache License 2.0 授權：
+   https://github.com/microsoft/qlib
+   https://www.apache.org/licenses/LICENSE-2.0
+   本專案未複製其原始碼，僅依公式重新實作，並依 docs/patterns/wyckoff.md 第 2 節修改正規化方式。
+
+2. src/vibe/viewer/lightweight-charts.js 為 TradingView Lightweight Charts，
+   以 Apache License 2.0 授權，授權全文見同目錄的 lightweight-charts.LICENSE。

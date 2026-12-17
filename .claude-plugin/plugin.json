@@ -1,0 +1,46 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "vibe",
+  "version": "1.0.0",
+  "description": "Turn trading ideas about Taiwan stocks into testable rules in conversation: adjust a strategy on the chart, backtest it with Taiwan costs, and check one idea across stocks, with point-in-time fundamentals and out-of-sample discipline. Wyckoff is one optional lens.",
+  "author": {
+    "name": "jason8745",
+    "url": "https://github.com/jason8745"
+  },
+  "homepage": "https://github.com/jason8745/vibe-trader-master",
+  "repository": "https://github.com/jason8745/vibe-trader-master",
+  "license": "MIT",
+  "keywords": [
+    "taiwan-stock",
+    "trading-strategy",
+    "backtest",
+    "quant",
+    "mcp",
+    "wyckoff"
+  ],
+  "mcpServers": {
+    "vibe": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--managed-python",
+        "--python",
+        "3.12",
+        "${CLAUDE_PLUGIN_ROOT}/src/vibe/mcp_launcher.py"
+      ]
+    }
+  },
+  "network": {
+    "hosts": [
+      "api.finmindtrade.com",
+      "mopsov.twse.com.tw",
+      "query1.finance.yahoo.com",
+      "query2.finance.yahoo.com",
+      "fc.yahoo.com",
+      "guce.yahoo.com",
+      "pypi.org",
+      "files.pythonhosted.org"
+    ]
+  }
+}

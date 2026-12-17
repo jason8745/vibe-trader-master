@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>vibe 研究儀表板</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><h1>vibe</h1><span class="ver" id="ver" aria-label="版本"></span></div>
+    <p class="status" id="status"></p>
+    <p class="sub" id="sub"></p>
+    <span class="pending" id="pending" hidden></span>
+  </div>
+</header>
+<main class="wrap">
+  <section id="v-home" class="panel gate">
+    <h2>尚未選擇股票。</h2>
+    <p class="tip">請在 Claude Code 中說，例如「看 2308」。本頁會自動更新。已有紀錄之股票：</p>
+    <div class="stocks" id="stocks"></div>
+  </section>
+  <section id="v-chart" class="dash" hidden>
+    <nav class="rail" role="tablist" aria-label="頁籤" aria-orientation="vertical" id="rail">
+      <button type="button" role="tab" id="t-chart" data-tab="chart" aria-controls="p-chart" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6"/></svg>圖表<span class="dot"></span></button>
+      <button type="button" role="tab" id="t-strategy" data-tab="strategy" aria-controls="p-strategy" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></svg>策略<span class="dot"></span></button>
+      <button type="button" role="tab" id="t-backtest" data-tab="backtest" aria-controls="p-backtest" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>回測<span class="dot"></span></button>
+      <button type="button" role="tab" id="t-compare" data-tab="compare" aria-controls="p-compare" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M9 4v16"/></svg>比較<span class="dot"></span></button>
+      <button type="button" role="tab" id="t-log" data-tab="log" aria-controls="p-log" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>紀錄<span class="dot"></span></button>
+    </nav>
+    <div class="tabpanel" role="tabpanel" id="p-chart" data-panel="chart" aria-labelledby="t-chart">
+      <div class="panel chart-panel" id="chart-panel">
+        <div class="plot" id="plot">
+          <div id="main-chart"></div>
+          <div class="prof" id="prof"><canvas id="prof-cv" aria-label="籌碼分布"></canvas></div>
+          <div id="toast" role="status"></div>
+          <div id="hover" role="tooltip" hidden></div>
+        </div>
+        <div class="tracks" id="tracks" hidden><ul class="tlabels" id="tlabels"></ul><div class="c" id="c-tracks"></div></div>
+        <div class="vola"><div class="lbl">波動度：近 20 日日報酬標準差（%）；虛線＝過去 95 百分位（逐日）</div><div class="c" id="c-sd"></div></div>
+        <div class="fund" id="fund" hidden>
+          <p class="strip" id="fund-strip" aria-live="polite"></p>
+          <div class="sub-pane" id="fund-rev">
+            <div class="lbl">月營收：YoY 為柱（正為紅、負為綠，與 K 線相同），MoM 為線，單位 %；皆位於公布後可見的第一個交易日，缺漏月份留白</div>
+            <div class="c" id="c-fund"></div>
+            <div id="fund-tip" class="ftip" role="tooltip" hidden></div>
+          </div>
+          <div class="sub-pane" id="fund-q">
+            <div class="lbl">獲利率（單季）：毛利率為粗線、營益率為細線，單位 %；於公布後可見的第一個交易日換階，圓點為可見日，缺漏季別留白</div>
+            <div class="c" id="c-margin"></div>
+            <div id="margin-tip" class="ftip" role="tooltip" hidden></div>
+          </div>
+        </div>
+        <div class="prof-cap" id="prof-cap"></div>
+        <div class="legend" id="legend"></div>
+        <div class="detail" id="detail" hidden>
+          <div class="lbl">量比：成交量 ÷ 前 20 日均量（深色＝達 1.5 倍）</div><div class="c" id="c-vma"></div>
+          <div class="lbl" id="inst-lbl">三大法人累積買賣超（張）</div><div class="c" id="c-inst"></div>
+        </div>
+      </div>
+      <div class="panel notes" id="notes" hidden><h3>圖上標註</h3><ol id="notes-list"></ol></div>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-strategy" data-panel="strategy" aria-labelledby="t-strategy" hidden>
+      <div class="panel strat" id="strat"></div>
+      <div class="panel score" id="score" aria-live="polite"></div>
+      <details class="panel hits" id="hits"><summary>樣本內逐筆命中（展開才載入；樣本外不列）</summary><ul id="hits-list"></ul></details>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-backtest" data-panel="backtest" aria-labelledby="t-backtest" hidden>
+      <div class="panel" id="bt"><p class="empty">尚未回測。在 CLI 說「跑回測」。</p></div>
+      <div class="panel bt" id="bt-body" hidden>
+        <div class="bt-head"><h3 id="bt-title"></h3><span id="bt-badges"></span></div>
+        <p class="tip" id="bt-warm" hidden></p>
+        <div class="bt-cells" id="bt-cells"></div>
+        <p class="insight" id="bt-insight"></p>
+        <p class="tip" id="bt-mae"></p>
+        <p class="tip" id="bt-full" hidden></p>
+        <div class="lbl">權益（元）：<i class="sw s"></i>策略　<i class="sw b"></i>買進持有</div>
+        <div class="c" id="c-eq"></div>
+        <div class="lbl">回撤（%）</div>
+        <div class="c" id="c-dd"></div>
+        <h4>依答案鍵的漲跌段（每段報酬取中位數）</h4>
+        <table class="rowtable"><thead><tr><th>區段</th><th class="n">段數</th><th class="n">交易日</th><th class="n">在場時間</th><th class="n">策略每段中位數</th><th class="n">買進持有每段中位數</th></tr></thead><tbody id="bt-reg"></tbody></table>
+        <h4>交易明細（底色為最大一筆；點一列看每次加減碼與順延）</h4>
+        <table class="rowtable trades"><thead><tr><th>進場</th><th>出場</th><th class="n">報酬</th><th class="n">持有根數</th><th class="n">MAE（相對首次進場）</th><th class="n">MFE（相對首次進場）</th></tr></thead><tbody id="bt-trades"></tbody></table>
+      </div>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-compare" data-panel="compare" aria-labelledby="t-compare" hidden>
+      <div class="panel" id="cmp"><p class="empty">尚未比較。在 CLI 說「把這個策略放到幾檔股票上比較」。</p></div>
+      <div class="panel cmp" id="cmp-body" hidden>
+        <h3 id="cmp-title"></h3>
+        <ul class="cmp-sum" id="cmp-sum"></ul>
+        <div class="cmp-wrap"><table class="rowtable cmp-table"><thead id="cmp-head"></thead><tbody id="cmp-rows"></tbody></table></div>
+        <div id="cmp-against" hidden><h4 id="cmp-against-title"></h4><div class="cmp-wrap"><table class="rowtable cmp-table"><thead id="cmp-head2"></thead><tbody id="cmp-rows2"></tbody></table></div></div>
+        <p class="tip" id="cmp-trials"></p>
+        <p class="tip" id="cmp-note"></p>
+        <p class="tip">點一列（或選取後按 Enter）顯示該股與此策略；回測比較另顯示該股已存的回測。只讀取已存的結果，不另跑、不增加試驗次數。</p>
+      </div>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="p-log" data-panel="log" aria-labelledby="t-log" hidden>
+      <div class="panel extra" id="extra">
+        <div class="replay" role="group" aria-label="回放">
+          <span class="ctl">
+            <button type="button" id="r-back" aria-label="上一根">‹</button>
+            <button type="button" id="r-play" aria-pressed="false">播放</button>
+            <button type="button" id="r-fwd" aria-label="下一根">›</button>
+          </span>
+          <span class="lbl">速度</span>
+          <span class="ctl seg" id="r-speed"><button type="button" data-s="1" aria-pressed="false">1</button><button type="button" data-s="5" aria-pressed="true">5</button><button type="button" data-s="20" aria-pressed="false">20</button></span>
+          <span class="lbl">根／秒</span>
+          <input type="range" id="r-t" min="0" step="1" aria-label="回放日期">
+          <span class="now" id="r-now"></span>
+        </div>
+        <div class="xgrid">
+          <div class="marks">
+            <p class="tip" id="marks-note"></p>
+            <h3>使用者標記 <button type="button" class="term note" data-t="hind">事後判斷：不計入評分</button></h3>
+            <ul id="marks-g"></ul>
+          </div>
+          <aside class="card" id="card" aria-live="polite"></aside>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="tipbox" role="tooltip" hidden></div>
+<script src="/static/lightweight-charts.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+name: Mutation
+
+# Manual only (Actions → Mutation → Run workflow): pick the branch, and optionally the source
+# files whose mutants to run. Run only with the user's own consent (so is the local
+# scripts/mutation_check.sh). Red, with the survivors in the step summary, when any survives.
+on:
+  workflow_dispatch:
+    inputs:
+      mutate_only:
+        description: "Source files whose mutants to run, comma-separated (empty: all)"
+        required: false
+        default: ""
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: select mutants
+        if: inputs.mutate_only != ''
+        env:
+          ONLY: ${{ inputs.mutate_only }}
+        run: |
+          { echo "MUTATE_ONLY<<EOF"; tr ',' '\n' <<<"$ONLY" | sed 's/^ *//;s/ *$//'; echo "EOF"; } >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: ./scripts/mutation_check.sh

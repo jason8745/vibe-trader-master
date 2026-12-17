@@ -1,0 +1,1178 @@
+{
+  "serverInfo": {
+    "name": "vibe",
+    "version": ""
+  },
+  "instructions": "Taiwan stock strategy research: the user describes or links a strategy, Claude\nwrites it as a local, versioned strategy, tests it against the hindsight answer key and shows it\non the dashboard; every change is a new version. The user may not be an engineer.\n\nAt the start of every conversation, before any other vibe tool, call get_research_guide and\nfollow it exactly: it covers the research folder (ask before creating it), the research workflow, handling the user's marks, the glossary of quantitative\nterms, number rules and formal written Chinese.\n\nAlways reply to the user in formal written Traditional Chinese (繁體中文書面語), including\nverdicts and table headings, even though these instructions and the tool descriptions are in\nEnglish.",
+  "tools": [
+    {
+      "description": "The research guide: workflow, glossary and rules. Call this first in every\n    conversation, before any other vibe tool, and follow it.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object",
+        "title": "get_research_guideArguments"
+      },
+      "name": "get_research_guide",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "get_research_guideOutput"
+      }
+    },
+    {
+      "description": "Create (if needed) and select the research folder that holds marks and experiments.\n\n    folder: a path such as ~/Documents/vibe-research; empty keeps the folder shown by\n    get_research_guide. Only call this after the user has agreed to the folder.",
+      "inputSchema": {
+        "properties": {
+          "folder": {
+            "default": "",
+            "title": "Folder",
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "title": "open_workspaceArguments"
+      },
+      "name": "open_workspace",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "open_workspaceOutput"
+      }
+    },
+    {
+      "description": "Find Taiwan stocks and ETFs by code or Chinese name, e.g. \"台積電\" or \"2330\".",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object",
+        "title": "search_stockArguments"
+      },
+      "name": "search_stock",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "search_stockOutput"
+      }
+    },
+    {
+      "description": "The factor catalog (id, theme, plain description, columns, warm-up bars, parameters the\n    state machine supplies). wyckoff=true adds the Wyckoff pattern's definition: per event, its\n    video quote and time, and its conditions with their params keys, thresholds and whether each\n    is required (★; the others only change the confidence). Reference data only.",
+      "inputSchema": {
+        "properties": {
+          "wyckoff": {
+            "default": false,
+            "title": "Wyckoff",
+            "type": "boolean"
+          }
+        },
+        "type": "object",
+        "title": "list_factorsArguments"
+      },
+      "name": "list_factors",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "list_factorsOutput"
+      }
+    },
+    {
+      "description": "Label one stock with the Wyckoff state machine: events (date, confirmation date,\n    confidence), trading ranges, phases, and institutional net buying in each range. One\n    optional lens, never the frame of an answer: call it only when the user asks for Wyckoff or\n    when it adds judgment the numbers (describe, diagnose) do not give. Refused when the\n    pattern does not apply (only the reasons and numbers are returned).\n    params overrides thresholds, e.g. {\"SC.vol_ratio20\": 2.5}.",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Params"
+          }
+        },
+        "required": [
+          "symbol",
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "title": "labelArguments"
+      },
+      "name": "label",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "labelOutput"
+      }
+    },
+    {
+      "description": "Record a mark the user stated in the conversation, after the user has confirmed the\n    structured version. kind: is (this is the event `code`), is_not (the event `code` here is\n    wrong), action (code buy or sell). quote: the user's own words.",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "date",
+          "kind",
+          "code",
+          "quote"
+        ],
+        "type": "object",
+        "title": "add_markArguments"
+      },
+      "name": "add_mark",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "add_markOutput"
+      }
+    },
+    {
+      "description": "The user's marks, optionally for one stock and/or one status (pending or discussed).",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Symbol"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "title": "list_marksArguments"
+      },
+      "name": "list_marks",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "list_marksOutput"
+      }
+    },
+    {
+      "description": "Delete one mark, only when the user asks for it.",
+      "inputSchema": {
+        "properties": {
+          "mark_id": {
+            "title": "Mark Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mark_id"
+        ],
+        "type": "object",
+        "title": "remove_markArguments"
+      },
+      "name": "remove_mark",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "remove_markOutput"
+      }
+    },
+    {
+      "description": "Mark pending marks as discussed, only after discussing them with the user and the user\n    has confirmed what to do. outcome: one formal sentence, e.g. 「已將 Spring 量比門檻由 1.5 倍\n    調整為 2 倍」 or 「維持原定義」.",
+      "inputSchema": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ids",
+            "type": "array"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "outcome"
+        ],
+        "type": "object",
+        "title": "resolve_marksArguments"
+      },
+      "name": "resolve_marks",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "resolve_marksOutput"
+      }
+    },
+    {
+      "description": "Show one stock on the dashboard (always the same URL; it redraws within a second or two).\n    symbol may be a bare code (\"2308\"): the market suffix is looked up. A new research folder\n    starts with candles only; a strategy appears once apply_strategy or save_strategy draws it\n    (a signal strategy as points, a phase strategy as the band). Another stock starts clean: no\n    strategy, markers or Wyckoff overlay carry over. markers: marker strategy slugs to draw (at most 6 rules in all; [] clears\n    them, omitted keeps them); only when they back a point being made. layers add review\n    (審查層), chips (法人籌碼) and ranges (交易區間與量分布 of the Wyckoff component, only after\n    label was called in this analysis and is cited); none by default. Show only what the answer\n    explains; point at bars with annotate. params: Wyckoff thresholds for the Wyckoff\n    component's event points, e.g. {\"BC.variant\": \"bearish_low\"}; a wrong key is refused without\n    changing the page. open=true also opens the page in the default browser (the first time;\n    desktop only).",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "start": {
+            "default": "2015-01-01",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "default": "",
+            "title": "End",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Params"
+          },
+          "layers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Layers"
+          },
+          "markers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Markers"
+          },
+          "open": {
+            "default": false,
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object",
+        "title": "showArguments"
+      },
+      "name": "show",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "showOutput"
+      }
+    },
+    {
+      "description": "The starter strategies (copied as the research folder's own v1 when applied), the\n    research folder's strategies with their versions, and the indicator names a formula can use\n    (built-in and the folder's own).",
+      "inputSchema": {
+        "properties": {},
+        "type": "object",
+        "title": "list_strategiesArguments"
+      },
+      "name": "list_strategies",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "list_strategiesOutput"
+      }
+    },
+    {
+      "description": "Apply a strategy to the stock on the dashboard: a starter key (copied as the research\n    folder's v1 the first time) or one of the folder's strategies (its latest version, or\n    `version`). Tests it in-sample (nothing after the in-sample's last day is loaded; the last\n    two years are kept for finalize) and draws it. A phase strategy also becomes the split of\n    later signal results. Totals only.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "title": "apply_strategyArguments"
+      },
+      "name": "apply_strategy",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "apply_strategyOutput"
+      }
+    },
+    {
+      "description": "Save a new version of a strategy (v1 if the name is new) and test it on the stock shown.\n    name: the strategy's code (lowercase letters, digits, hyphens), as in apply_strategy.\n    strategy: the whole JSON {name, kind, source, intent, rules} (docs/spec.md section 16.3,\n    docs/strategies.md); confirm the intent with the user before the first save. Formulas may\n    use the point-in-time monthly revenue fields $rev, $rev_yoy, $rev_mom (percent points), the\n    single-quarter $gm, $opm (percent points) and $eps, and Rpt(field, n), the value n reports\n    ago (not on ETFs or financial companies). note: one\n    sentence on what this version changes. Every version is kept; nothing is overwritten.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "strategy": {
+            "additionalProperties": true,
+            "title": "Strategy",
+            "type": "object"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "strategy",
+          "note"
+        ],
+        "type": "object",
+        "title": "save_strategyArguments"
+      },
+      "name": "save_strategy",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "save_strategyOutput"
+      }
+    },
+    {
+      "description": "Test one version (0: the latest) on the out-of-sample (the last two years) once, for the\n    stock shown. Ask the user first: afterwards that version can no longer change; a change is a\n    new version and counts again. Refused when that period was already seen in an in-sample\n    test or backtest. Counts one trial.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "title": "finalize_strategyArguments"
+      },
+      "name": "finalize_strategy",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "finalize_strategyOutput"
+      }
+    },
+    {
+      "description": "Simulated trading of one strategy version on the stock shown (0.5.0): long-only, decide\n    at the close, fill at the next open in whole shares from 1,000,000; Taiwan commission and\n    tax; no dividends; an order on a bar locked at the limit is deferred. Before calling, ask\n    the user with a choice card: mode full (全進全出) or staged (分批進出, needs position rules:\n    propose a plan of at most 4 and confirm it; mark scale-out rules \"reduce\": true so they only cut a position held). A signal strategy needs exit rules (no default:\n    define them with the user and save a new version). period \"in\": the in-sample; \"out\": only\n    a finalized version, once. Every run counts a trial. Interpret like a senior trader:\n    concentration, sample size, buy-and-hold, MAE, deferrals. The dashboard cannot start one.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "full",
+            "title": "Mode",
+            "type": "string"
+          },
+          "period": {
+            "default": "in",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "title": "backtestArguments"
+      },
+      "name": "backtest",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "backtestOutput"
+      }
+    },
+    {
+      "description": "One trading idea across stocks (0.7.0), in-sample only: a strategy version's per-stock\n    screen (kind=\"screen\": per rule and total 次數／命中／平常／差距, undisclosed under 10\n    signals; signal strategies) or backtest (kind=\"backtest\", mode full or staged: return,\n    drawdown and Sharpe against buy-and-hold, trades, win rate, MAE, largest-trade share,\n    deferrals; same fees and warm-up as backtest). version 0: the latest. against: another\n    strategy {\"name\", \"version\"} on the same stocks (e.g. filter vs base rule); against_rule:\n    a rule of the same strategy to compare every other rule's 差距 with (screen only); not both.\n    The summary lines are computed by the tool: quote them, never recount. An ETF or financial\n    company with fundamental fields is a refused row, not a failure. Every stock counts one\n    trial (rules hash, stock, kind, mode); an identical rerun adds none. Ask the user before\n    running, as for a backtest. The out-of-sample stays per stock, finalized, once.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "kind": {
+            "default": "screen",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "default": "full",
+            "title": "Mode",
+            "type": "string"
+          },
+          "against": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Against"
+          },
+          "against_rule": {
+            "default": "",
+            "title": "Against Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "symbols"
+        ],
+        "type": "object",
+        "title": "compareArguments"
+      },
+      "name": "compare",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "compareOutput"
+      }
+    },
+    {
+      "description": "The comparisons kept in the research folder (the latest per strategy version, kind and\n    mode), newest first, with their summary lines. Read-only.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object",
+        "title": "list_comparisonsArguments"
+      },
+      "name": "list_comparisons",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "list_comparisonsOutput"
+      }
+    },
+    {
+      "description": "A custom indicator (a named formula) for rules to use by name, e.g. KD_K < 20. The same\n    formula as the latest version adds nothing; a different one is a new version (also of a\n    built-in name, e.g. MACD_H). No parameters: another length is another name (KD9_K,\n    KD14_K). Must not shadow an operator or field, nor form a cycle. list_strategies and\n    docs/strategies.md list the built-in indicators.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "expr": {
+            "title": "Expr",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expr"
+        ],
+        "type": "object",
+        "title": "add_indicatorArguments"
+      },
+      "name": "add_indicator",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "add_indicatorOutput"
+      }
+    },
+    {
+      "description": "Why a strategy did (not) catch a stretch: each rule, and each condition of its AND chain,\n    over [start, end] on the stock shown, with the days each held, and the strategy's state\n    (phase) or signals (signal) there. name: any saved strategy of the research folder, a marker\n    too; empty: the strategy on screen. version: 0 for the version on screen when it is that\n    strategy, else the latest. Read-only: no trial, no\n    answer key; call it without asking. Use it for \"why was it missed\", \"is the late leg weaker\",\n    \"what marked the end\", with describe for the numbers. At most 120 trading days.",
+      "inputSchema": {
+        "properties": {
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "default": 0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "title": "diagnoseArguments"
+      },
+      "name": "diagnose",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "diagnoseOutput"
+      }
+    },
+    {
+      "description": "What the stock shown did over [start, end], leg by leg: trading days, change, geometric\n    per-day change, daily-return std, volume ÷ the mean of the 40 bars before start, efficiency\n    (|net move| ÷ the sum of |daily moves|), limit-up / limit-down days (|ret| >= 9.5%) and the\n    largest drawdown inside each leg; then sd20 on the last day and its percentile in the\n    stock's own history before start (causal), with the highest sd20 before start.\n    split_dates: the leg edges, normally from Claude's own reading of the chart; empty (a\n    fallback): a zigzag inside the range on closes, swing max(8%, 3 × the daily-return std of\n    the 60 bars before start), legs of at least 3 bars; a description only, never the answer\n    key. Per leg it also gives the latest monthly revenue report and quarter visible on its\n    first and last day (YoY, MoM, gross and operating margin, EPS), for explaining price\n    against fundamentals. daily=true adds a per-day table (at most 120 days). Read-only:\n    no trial; call it without asking. The default first tool for \"why\", \"is the late leg\n    weaker\", \"what signalled the end\"; hindsight description, not a signal.",
+      "inputSchema": {
+        "properties": {
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "split_dates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Split Dates"
+          },
+          "daily": {
+            "default": false,
+            "title": "Daily",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "title": "describeArguments"
+      },
+      "name": "describe",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "describeOutput"
+      }
+    },
+    {
+      "description": "Point at the bars an answer explains, on the stock shown: each item is {date, title, note}\n    for one bar or {start, end, title, note} for a short range, e.g. {\"date\": \"2026-07-01\",\n    \"title\": \"創高收黑反轉日\", \"note\": \"振幅 15.40%、量比 2.40\"} (numbers quoted from tool\n    output). The dashboard draws numbered callouts (a thin bracket for a range) and a numbered\n    list beside the chart; the reply repeats the numbers, so the answer can say 「見圖 ①」.\n    replace=true (default) clears the previous set for this stock; false adds to it. At most\n    20. Not a strategy, no version, no trial; call it without asking.",
+      "inputSchema": {
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "replace": {
+            "default": true,
+            "title": "Replace",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "title": "annotateArguments"
+      },
+      "name": "annotate",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "annotateOutput"
+      }
+    },
+    {
+      "description": "The user names a move to catch (\"我想抓到幾號到幾號的主升段\") and no strategy: every\n    starter strategy is compared on that stretch of the stock shown, without saving any. Phase\n    strategies: the day each first calls the stretch's direction (from 20 bars before start),\n    the share of the stretch's days it calls so, and its false stretches in the in-sample (a\n    total). Signal strategies: the first signal of that direction and the signals inside.\n    Use it to propose candidates; save one only after the user confirms (save_strategy).",
+      "inputSchema": {
+        "properties": {
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object",
+        "title": "fit_stretchArguments"
+      },
+      "name": "fit_stretch",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "fit_stretchOutput"
+      }
+    },
+    {
+      "description": "How many charts a structure review of one stock would take: from start (default: the last\n    250 bars) to end, the dates where the program changed state (by an event or a premise exit),\n    the last bar, and one every 20 bars (skipped within 5 bars of the others), minus dates already\n    reviewed. Returns the count and the token estimate only, no dates or judgements. Ask the user\n    before starting a review of more than 20 charts.",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "start": {
+            "default": "",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "default": "",
+            "title": "End",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Params"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object",
+        "title": "review_pointsArguments"
+      },
+      "name": "review_points",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "review_pointsOutput"
+      }
+    },
+    {
+      "description": "Start a structure review: the review points (see review_points) are fixed now, in time\n    order. Then launch the wyckoff-reviewer agent with the session number; it calls review_image,\n    which always returns the current point only. Write each answer with add_review, which then\n    moves to the next point. Every review records the model fixed in the reviewer agent's file\n    (agents/wyckoff-reviewer.md), never a value passed in; without a fixed model it refuses.",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "start": {
+            "default": "",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "default": "",
+            "title": "End",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Params"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "type": "object",
+        "title": "start_reviewArguments"
+      },
+      "name": "start_review",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "start_reviewOutput"
+      }
+    },
+    {
+      "description": "The chart of the review session's current point, with the rules. Always the current point:\n    it moves only after add_review writes it. The chart is drawn from data cut at that point;\n    no symbol, name, date or price numbers.",
+      "inputSchema": {
+        "properties": {
+          "session": {
+            "title": "Session",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "type": "object",
+        "title": "review_imageArguments"
+      },
+      "name": "review_image"
+    },
+    {
+      "description": "Write the reviewer's answer for the session's current point, then move to the next.\n    adjustments: [{\"band\": [a, b], \"code\": \"SC\", \"action\": \"否決\"|\"改判\"|\"補上\", \"to\": \"BC\",\n    \"reason\": \"...\"}], band = T-a～T-b (at most 5 bars, never after the point). The program then\n    checks each item: 已驗證（單根條件） when every bar-local required condition passes on some\n    bar of the band (state-, earlier-event- or range-dependent ones are listed 需前序，未檢查),\n    衝突 when the conditions fail or the reviewer vetoes an event whose conditions hold, 無法驗證\n    when the event has no bar-local condition. Nothing overwrites the program's labels.",
+      "inputSchema": {
+        "properties": {
+          "session": {
+            "title": "Session",
+            "type": "integer"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "agree": {
+            "title": "Agree",
+            "type": "boolean"
+          },
+          "adjustments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Adjustments"
+          }
+        },
+        "required": [
+          "session",
+          "phase",
+          "confidence",
+          "agree"
+        ],
+        "type": "object",
+        "title": "add_reviewArguments"
+      },
+      "name": "add_review",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "add_reviewOutput"
+      }
+    },
+    {
+      "description": "The review layer's items waiting for the user (status pending; deferred, resolved or auto\n    to see the others): conflicts and 無法驗證, with ids for resolve_review_items. Also hints,\n    when conflicts of one kind on one event reach pattern_min (review.pattern_min, 暫定 5), that\n    a rule may be missing, with an experiment to try; rules change only with the user's consent.\n    Aggregate review records only (dates the reviewer already discussed), no new labels.",
+      "inputSchema": {
+        "properties": {
+          "symbol": {
+            "default": "",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "status": {
+            "default": "pending",
+            "title": "Status",
+            "type": "string"
+          },
+          "pattern_min": {
+            "default": 5,
+            "title": "Pattern Min",
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "title": "list_review_itemsArguments"
+      },
+      "name": "list_review_items",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "list_review_itemsOutput"
+      }
+    },
+    {
+      "description": "The user's decision on pending review items, after discussing them: 同意 Claude, 維持程式 or\n    暫緩 (stays listed, no longer counted as pending), with a one-sentence note. Nothing here\n    changes the program's labels; experiments always use the program's labels.",
+      "inputSchema": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ids",
+            "type": "array"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "decision",
+          "note"
+        ],
+        "type": "object",
+        "title": "resolve_review_itemsArguments"
+      },
+      "name": "resolve_review_items",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "title": "resolve_review_itemsOutput"
+      }
+    }
+  ]
+}
