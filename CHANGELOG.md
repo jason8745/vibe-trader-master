@@ -2,6 +2,10 @@
 
 只列使用者看得到的行為變更；規格見 `docs/spec.md`，決策見 `docs/decisions.tsv`。
 
+## 未發布
+
+- 文件：README 的 demo 影片改為 GitHub 附件，可在頁面上直接播放（先前連到 repo 內的 mp4，GitHub 無法預覽，只能下載）。
+
 ## 1.0.0
 
 - 文件：README 改寫（定位、安裝需求、更新與移除、五分鐘上手、兩個階段與多檔對照、常見問題、資料來源、免責聲明）；新增系統架構（`docs/architecture.md`）與四篇教學（`docs/tutorials/`），教學中的數字皆出自全新暫存研究資料夾的工具輸出；附 demo 影片。授權為 MIT，著作權人 jason8745。
