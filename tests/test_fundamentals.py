@@ -12,6 +12,7 @@ import pytest
 from vibe import backtest as B
 from vibe import formula as Fm
 from vibe import fundamentals as F
+from vibe import market
 from vibe import strategies as S
 from vibe.viewer import payload as P
 
@@ -229,8 +230,8 @@ def test_a_fundamental_rule_names_the_report_it_used_in_the_trade_detail(tmp_pat
 
 def fake(monkeypatch, rows):
     todo = [(2025, m) for m in range(6, 11)]
-    monkeypatch.setattr(F, "monthly", lambda sym, offline=False: (rows, todo))
-    monkeypatch.setattr(F, "quarterly", lambda sym, offline=False: ({}, []))
+    monkeypatch.setattr(market.source, "monthly", lambda sym, offline=False: (rows, todo))
+    monkeypatch.setattr(market.source, "quarterly", lambda sym, offline=False: ({}, []))
 
 
 ROWS = {
@@ -399,8 +400,8 @@ def test_the_strip_gives_the_latest_visible_quarter_with_its_qoq(monkeypatch):
         (2025, 1): {"gm": 25.0, "opm": 8.0, "eps": 1.5},
         (2025, 2): {"gm": 27.5, "opm": 9.0, "eps": 1.25},
     }
-    monkeypatch.setattr(F, "monthly", lambda sym, offline=False: ({}, []))
-    monkeypatch.setattr(F, "quarterly", lambda sym, offline=False: (rows, sorted(rows)))
+    monkeypatch.setattr(market.source, "monthly", lambda sym, offline=False: ({}, []))
+    monkeypatch.setattr(market.source, "quarterly", lambda sym, offline=False: (rows, sorted(rows)))
     dates = [d.date().isoformat() for d in days("2025-05-01", 90)]
     f = P.fund_payload("2330.TW", dates)
     assert f["rev"] is None
@@ -424,8 +425,8 @@ def test_describe_gives_the_gross_margin_visible_on_each_leg_edge(monkeypatch):
         (2025, 1): {"gm": 25.0, "opm": 8.0, "eps": 1.5},
         (2025, 2): {"gm": 27.5, "opm": 9.0, "eps": 1.25},
     }
-    monkeypatch.setattr(F, "monthly", lambda sym, offline=False: ({}, []))
-    monkeypatch.setattr(F, "quarterly", lambda sym, offline=False: (rows, sorted(rows)))
+    monkeypatch.setattr(market.source, "monthly", lambda sym, offline=False: ({}, []))
+    monkeypatch.setattr(market.source, "quarterly", lambda sym, offline=False: (rows, sorted(rows)))
     b = frame(days("2025-05-01", 90))
     legs = [
         {"start": "2025-05-15", "end": "2025-08-14"},

@@ -22,7 +22,9 @@ import pandas as pd
 PRICE = ("$open", "$high", "$low", "$close", "$volume")
 # point-in-time, put on the bars by vibe.fundamentals: monthly revenue, then quarterly results
 FUND = ("$rev", "$rev_yoy", "$rev_mom", "$gm", "$opm", "$eps")
-FUND_PERIOD = {f: "rev_p" if f.startswith("$rev") else "q_p" for f in FUND}  # report period column
+PERIOD_COL = "rev_p"  # the report month on each bar, as year * 12 + month - 1
+Q_PERIOD_COL = "q_p"  # the report quarter on each bar, as year * 4 + quarter - 1
+FUND_PERIOD = {f: PERIOD_COL if f.startswith("$rev") else Q_PERIOD_COL for f in FUND}
 FIELDS = PRICE + FUND
 WINDOWED = {"Ref": 1, "Mean": 1, "Std": 1, "Sum": 1, "Max": 1, "Min": 1, "Delta": 1, "TsRank": 1}
 OPS = {
@@ -422,3 +424,11 @@ def check(rules: dict[str, Node], bars: pd.DataFrame, start: int = 0) -> None:
                         f"子式 {sub.text()} 在 {day} 的值於資料截在 "
                         f"{bars.index[t].date().isoformat()} 時不同；拒絕執行。"
                     )
+
+
+def period_label(p: float, col: str = PERIOD_COL) -> str:
+    """rev_p → 「營收 2025-09」; q_p → 「財報 2025Q3」."""
+    p = int(p)
+    if col == Q_PERIOD_COL:
+        return f"財報 {p // 4}Q{p % 4 + 1}"
+    return f"營收 {p // 12}-{p % 12 + 1:02d}"

@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vibe import chips, data, machine, phase
 from vibe import experiment as X
+from vibe import machine, market, phase
 from vibe.machine import EventHit, Known, Labels
 from vibe.patterns.wyckoff import ACC, WYCKOFF
 
@@ -61,11 +61,7 @@ def fixture_data(monkeypatch):
 
     state = {"bars": full, "seen": seen}
 
-    def no_chips(*a, **k):
-        raise chips.ChipsUnavailable("測試中不連線")
-
-    monkeypatch.setattr(data, "load_bars", load)
-    monkeypatch.setattr(chips, "institutional", no_chips)
+    monkeypatch.setattr(market.source, "bars", load)
     return state
 
 

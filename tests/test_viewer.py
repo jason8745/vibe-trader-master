@@ -14,7 +14,8 @@ import pytest
 from conftest import view_at
 from synthetic import cycle
 
-from vibe import __version__, chips, data, machine, store, viewer
+from vibe import __version__, data, machine, market, store, viewer
+from vibe import repository as Repo
 from vibe.patterns.wyckoff import HOLD, QUOTES, WYCKOFF
 from vibe.viewer import payload as P
 
@@ -27,11 +28,7 @@ APP = (ROOT / "src" / "vibe" / "viewer" / "app.js").read_text(encoding="utf-8")
 def offline(monkeypatch):
     full = pd.read_csv(FIXTURE, index_col="date", parse_dates=["date"])
 
-    def no_chips(*a, **k):
-        raise chips.ChipsUnavailable("測試中不連線")
-
-    monkeypatch.setattr(data, "load_bars", lambda s, a, b: full.loc[a:b])
-    monkeypatch.setattr(chips, "institutional", no_chips)
+    monkeypatch.setattr(market.source, "bars", lambda s, a, b: full.loc[a:b])
     return full
 
 
@@ -220,7 +217,7 @@ def test_page_formats_no_judgement_numbers():
     assert not re.search(r"\b(hit_rate|base_rate|p_value)\b", APP)
 
 
-def test_open_dashboard_returns_the_url(isolated, monkeypatch):
+def test_open_dashboard_returns_the_url(isolated, monkeypatch, offline):
     from vibe import mcp_server, workspace
 
     workspace.open_workspace(str(isolated / "research"))
@@ -307,7 +304,7 @@ def test_params_reach_the_payload_whole(served, monkeypatch):
     fix = pd.read_csv(
         Path(__file__).parent / "fixtures" / "1101.TW.csv", index_col="date", parse_dates=["date"]
     )
-    monkeypatch.setattr(data, "load_bars", lambda s, a, b: fix.loc[a:b])
+    monkeypatch.setattr(market.source, "bars", lambda s, a, b: fix.loc[a:b])
     labelled(ws, "1101.TW", "2015-01-01", "2026-11-27")
     q = "/api/stock?symbol=1101.TW&start=2015-01-01&end=2026-11-27"
     bc = lambda p: [e["date"] for e in p["events"] if e["code"] == "BC"]  # noqa: E731
@@ -430,7 +427,7 @@ def test_the_strategy_reaches_the_page_as_totals_and_points_only(served, monkeyp
     fix = pd.read_csv(
         Path(__file__).parent / "fixtures" / "1101.TW.csv", index_col="date", parse_dates=["date"]
     )
-    monkeypatch.setattr(data, "load_bars", lambda s, a, b: fix.loc[a:b])
+    monkeypatch.setattr(market.source, "bars", lambda s, a, b: fix.loc[a:b])
     viewer.write_view(ws, "1101.TW", "2015-01-01", "2026-11-27")
     _, empty = call(port, "/api/stock?symbol=1101.TW&start=2015-01-01&end=2026-11-27")
     assert (
@@ -446,7 +443,7 @@ def test_the_strategy_reaches_the_page_as_totals_and_points_only(served, monkeyp
     st = p["strategy"]
     assert st["header"] == "台泥（1101）・大黑 K／大紅 K v1・測試完成"
     # the 策略 tab: the rules as saved, the intent and this strategy's versions (0.5.0)
-    doc = S.load(ws, "big-candle", 1)
+    doc = Repo.load(ws, "big-candle", 1)
     assert json.loads(st["rules"]) == {"rules": doc["rules"]} and st["intent"] == doc["intent"]
     assert st["rule_rows"][0] == {
         "group": "進場",
@@ -481,7 +478,7 @@ def test_markers_choose_points_or_bands_and_six_at_most(served, monkeypatch):
     fix = pd.read_csv(
         Path(__file__).parent / "fixtures" / "1101.TW.csv", index_col="date", parse_dates=["date"]
     )
-    monkeypatch.setattr(data, "load_bars", lambda s, a, b: fix.loc[a:b])
+    monkeypatch.setattr(market.source, "bars", lambda s, a, b: fix.loc[a:b])
     rules = [
         {"name": "漲幅 > 5%", "when": "$close / Ref($close, 1) - 1 > 0.05"},
         {"name": "週 K 斜率 > 0", "when": "Weekly(Mean($close, 10) > Ref(Mean($close, 10), 1))"},
@@ -544,7 +541,7 @@ def test_the_split_words_come_from_the_result_not_the_band_on_screen(served, mon
     fix = pd.read_csv(
         Path(__file__).parent / "fixtures" / "1101.TW.csv", index_col="date", parse_dates=["date"]
     )
-    monkeypatch.setattr(data, "load_bars", lambda s, a, b: fix.loc[a:b])
+    monkeypatch.setattr(market.source, "bars", lambda s, a, b: fix.loc[a:b])
     S.apply_starter(ws, "gap")
     S.apply_starter(ws, "donchian-phase")
     S.test(ws, "gap", 1, "1101.TW", "2026-11-27")  # split by the phase layer
@@ -793,7 +790,7 @@ def test_tools_write_the_tab_into_the_view(tmp_path, monkeypatch, offline):
     ws = tmp_path / "research"
     workspace.open_workspace(str(ws))
     monkeypatch.setattr(viewer, "ensure_running", lambda w, p: 0)
-    monkeypatch.setattr("vibe.data.load_bars", lambda *a, **k: offline)
+    monkeypatch.setattr(market.source, "bars", lambda *a, **k: offline)
     viewer.set_tab(ws, "log")  # nothing shown yet: nothing to write
     assert viewer.read_view(ws) == {}
     M.show("2330.TW", end="2024-12-31")

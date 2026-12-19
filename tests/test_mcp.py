@@ -12,8 +12,9 @@ import pytest
 from conftest import list_reviews
 from mcp import Client, StdioServerParameters
 
-from vibe import chips, data, mcp_server, store, workspace
+from vibe import data, market, mcp_server, store, workspace
 from vibe import experiment as X
+from vibe import repository as Repo
 
 FIXTURE = Path(__file__).parent / "fixtures" / "2330.TW.csv"
 TOOLS = [
@@ -56,11 +57,7 @@ def ws(isolated, monkeypatch):
     def load(symbol, start, end):
         return (thin if symbol == "THIN.TW" else full).loc[start:end]
 
-    def no_chips(*a, **k):
-        raise chips.ChipsUnavailable("測試中不連線")
-
-    monkeypatch.setattr(data, "load_bars", load)
-    monkeypatch.setattr(chips, "institutional", no_chips)
+    monkeypatch.setattr(market.source, "bars", load)
     workspace.open_workspace(str(isolated / "research"))
     return workspace.path()
 
@@ -277,7 +274,7 @@ def test_show_writes_the_view_whole_and_refuses_without_touching_it(ws, monkeypa
             raise data.DataError("查無 2427X.TW 的日 K 資料。")
         return real(symbol, start, end)
 
-    monkeypatch.setattr(data, "load_bars", load)
+    monkeypatch.setattr(market.source, "bars", load)
     out = mcp_server.show(
         "1101.tw", params={"BC.variant": "bearish_low"}, layers=["review", "chips"]
     )
@@ -312,7 +309,6 @@ def test_show_writes_the_view_whole_and_refuses_without_touching_it(ws, monkeypa
 def test_end_to_end_in_a_clean_research_folder(ws, monkeypatch):
     """show("1101") → apply_strategy → save_strategy (a marker with a weekly cross) →
     add_indicator twice: the flow a new user follows (0.4.1)."""
-    from vibe import strategies as S
     from vibe import viewer
 
     monkeypatch.setattr(viewer, "ensure_running", lambda ws, port: 8799)
@@ -343,7 +339,7 @@ def test_end_to_end_in_a_clean_research_folder(ws, monkeypatch):
         "MACD_H", slower
     )
     assert mcp_server.add_indicator("MACD_H", slower) == "已存在 MACD_H@v2，內容相同，未新增版本。"
-    assert sorted(S.indicator_versions(ws)["MACD_H"]) == [1, 2]
+    assert sorted(Repo.indicator_versions(ws)["MACD_H"]) == [1, 2]
     assert mcp_server.show("999999").startswith("錯誤：查無代號 999999；請以 search_stock")
 
 
@@ -365,7 +361,6 @@ def test_diagnose_and_fit_stretch_tools(ws, monkeypatch):
 
 
 def test_describe_and_diagnose_a_saved_marker(ws, monkeypatch):
-    from vibe import strategies as S
     from vibe import viewer
 
     monkeypatch.setattr(viewer, "ensure_running", lambda ws, port: 8799)
@@ -377,12 +372,14 @@ def test_describe_and_diagnose_a_saved_marker(ws, monkeypatch):
     assert "量比（÷ 起日前 40 根均量）" in d and "第 " in d and "百分位" in d
     assert "事後描述，不是訊號" in d and d.count("樣本外") == 1
     assert d.splitlines()[-1].startswith("此區間含樣本外（自 ")
-    assert S.viewed_in(ws, "2330.TW", "2015-01-01", "2025-10-31") == [("2025-04-09", "2025-07-31")]
+    assert Repo.viewed_in(ws, "2330.TW", "2015-01-01", "2025-10-31") == [
+        ("2025-04-09", "2025-07-31")
+    ]
     assert "自動切段" in mcp_server.describe("2025-04-09", "2025-07-31")
     day = mcp_server.describe("2025-07-01", "2025-07-31", daily=True)
     assert "| 2025-07-31 |" in day and "乖離（收盤 ÷ MA20 − 1）" in day
     assert "最多" in mcp_server.describe("2024-01-02", "2025-07-31", daily=True)
-    assert S.trials(ws) == 0  # read-only
+    assert Repo.trials(ws) == 0  # read-only
 
     spec = {
         "name": "爆量",

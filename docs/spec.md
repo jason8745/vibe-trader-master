@@ -44,13 +44,15 @@
 
 ```
 src/vibe/
+  market.py         # 市場資料介面（MarketData）：服務層與 dashboard 只經由 market.source 取資料
   data.py           # 日 K 下載與快取、台股清單
   fundamentals.py   # 時點正確的月營收與季財報（觀測站整頁快取）
   chips.py          # 三大法人、融資融券（FinMind）
   formula.py        # 策略公式（白名單、只往過去看、截斷檢查）
   indicators.py     # 內建指標
   starters.py       # 16 個初始策略
-  strategies.py     # 本機策略（版本、雜湊、測試、定稿、回測紀錄、試驗次數）
+  strategies.py     # 策略服務（驗證與存版、測試、定稿、回測、診斷）
+  repository.py     # 研究資料夾的檔案存取（版本、紀錄、權益曲線、檢視區間、試驗次數）
   answer.py         # 標準答案（事後漲跌段）與評分
   backtest.py       # 模擬交易引擎與報告
   compare.py        # 一個想法在多檔上驗證

@@ -1,143 +1,99 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1040 740" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vibe-arch-title vibe-arch-desc">
-      <title id="vibe-arch-title">vibe-trader-master system architecture</title>
-      <desc id="vibe-arch-desc">Claude Code calls the MCP server's tools; the strategy ledger gates trials and the single out-of-sample look, the backtest and formula engines compute on point-in-time data from a local cache fed by public sources, and a display-only dashboard polls the workspace files the tools write.</desc>
-      <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
-        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
-        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
-      </defs>
+<svg viewBox="0 40 1280 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vibe-arch-title vibe-arch-desc">
+<title id="vibe-arch-title">vibe-trader-master architecture</title>
+<desc id="vibe-arch-desc">Layered architecture: Claude Code calls the MCP Server, which calls the Strategy Service; the service loads data through the MarketData port, runs the pure Rule and Backtest engines, and stores results in the Repository, which the Web Dashboard reads.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect x="0" y="40" width="1280" height="600" fill="#f5f5f5"/>
+<text x="130" y="68" fill="#7a8399" font-size="8" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.16em">CLIENT</text>
+<text x="374" y="68" fill="#7a8399" font-size="8" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.16em">ADAPTERS</text>
+<text x="618" y="68" fill="#7a8399" font-size="8" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.16em">APPLICATION</text>
+<text x="872" y="68" fill="#7a8399" font-size="8" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.16em">DOMAIN</text>
+<text x="1120" y="68" fill="#7a8399" font-size="8" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.16em">INFRASTRUCTURE</text>
+<line x1="40" y1="80" x2="1240" y2="80" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+<path d="M 130,200 V 280" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 220,320 H 284" fill="none" stroke="#eb6c36" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+<path d="M 464,320 H 528" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 708,304 H 732 Q 740,304 740,296 V 208 Q 740,200 748,200 H 772" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 708,336 H 732 Q 740,336 740,344 V 392 Q 740,400 748,400 H 772" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 618,280 V 116 Q 618,108 626,108 H 1112 Q 1120,108 1120,116 V 160" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 648,360 V 484 Q 648,492 656,492 H 1112 Q 1120,492 1120,484 V 440" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 374,520 V 544 Q 374,552 382,552 H 1152 Q 1160,552 1160,544 V 440" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 284,480 H 32 Q 24,480 24,472 V 168 Q 24,160 32,160 H 40" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="221.0" y="300" width="62" height="12" rx="2" fill="#f5f5f5"/>
+<text x="252" y="309" fill="#7a8399" font-size="8.5" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle" letter-spacing="0.04em">TOOL CALL</text>
+<rect x="854.0" y="88" width="32" height="12" rx="2" fill="#f5f5f5"/>
+<text x="870" y="97" fill="#7a8399" font-size="8.5" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle" letter-spacing="0.04em">LOAD</text>
+<rect x="850.0" y="472" width="80" height="12" rx="2" fill="#f5f5f5"/>
+<text x="890" y="481" fill="#7a8399" font-size="8.5" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle" letter-spacing="0.04em">READ / WRITE</text>
+<rect x="729.0" y="532" width="62" height="12" rx="2" fill="#f5f5f5"/>
+<text x="760" y="541" fill="#7a8399" font-size="8.5" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle" letter-spacing="0.04em">READ-ONLY</text>
+<rect x="40" y="120" width="180" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="120" width="180" height="80" rx="6" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+<rect x="48" y="128" width="36" height="12" rx="2" fill="none" stroke="#7a8399" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="66.0" y="137" fill="#7a8399" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">USER</text>
+<text x="130" y="166" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">User</text>
+<rect x="40" y="280" width="180" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="280" width="180" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="48" y="288" width="42" height="12" rx="2" fill="none" stroke="#2d3142" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="69.0" y="297" fill="#2d3142" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+<text x="130" y="326" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">Claude Code</text>
+<text x="130" y="342" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">skills · hook</text>
+<rect x="284" y="280" width="180" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="284" y="280" width="180" height="80" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.2"/>
+<rect x="292" y="288" width="54" height="12" rx="2" fill="none" stroke="#eb6c36" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="319.0" y="297" fill="#eb6c36" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">ADAPTER</text>
+<text x="374" y="326" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">MCP Server</text>
+<text x="374" y="342" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">mcp_server.py</text>
+<rect x="284" y="440" width="180" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="284" y="440" width="180" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="292" y="448" width="54" height="12" rx="2" fill="none" stroke="#2d3142" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="319.0" y="457" fill="#2d3142" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">ADAPTER</text>
+<text x="374" y="486" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">Web Dashboard</text>
+<text x="374" y="502" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">viewer/</text>
+<rect x="528" y="280" width="180" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="528" y="280" width="180" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="536" y="288" width="30" height="12" rx="2" fill="none" stroke="#2d3142" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="551.0" y="297" fill="#2d3142" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">APP</text>
+<text x="618" y="326" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">Strategy Service</text>
+<text x="618" y="342" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">strategies.py · compare.py</text>
+<rect x="772" y="160" width="200" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="772" y="160" width="200" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="780" y="168" width="48" height="12" rx="2" fill="none" stroke="#2d3142" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="804.0" y="177" fill="#2d3142" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">DOMAIN</text>
+<text x="872" y="206" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">Rule Engine</text>
+<text x="872" y="222" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">formula.py · experiment.py</text>
+<rect x="772" y="360" width="200" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="772" y="360" width="200" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="780" y="368" width="48" height="12" rx="2" fill="none" stroke="#2d3142" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="804.0" y="377" fill="#2d3142" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">DOMAIN</text>
+<text x="872" y="406" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">Backtest Engine</text>
+<text x="872" y="422" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">backtest.py</text>
+<rect x="1032" y="160" width="176" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="1032" y="160" width="176" height="80" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<rect x="1040" y="168" width="36" height="12" rx="2" fill="none" stroke="rgba(45,49,66,0.30)" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="1058.0" y="177" fill="rgba(45,49,66,0.30)" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">PORT</text>
+<text x="1120" y="206" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">MarketData</text>
+<text x="1120" y="222" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">market.py</text>
+<rect x="1032" y="360" width="176" height="80" rx="6" fill="#f5f5f5"/>
+<rect x="1032" y="360" width="176" height="80" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+<rect x="1040" y="368" width="42" height="12" rx="2" fill="none" stroke="#4f5d75" stroke-opacity="0.45" stroke-width="0.8"/>
+<text x="1061.0" y="377" fill="#4f5d75" fill-opacity="0.85" font-size="7" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle" letter-spacing="0.08em">INFRA</text>
+<text x="1120" y="406" fill="#2d3142" font-size="13" font-weight="600" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">Repository</text>
+<text x="1120" y="422" fill="#4f5d75" font-size="9" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">repository.py · store.py</text>
 
-      <rect width="100%" height="100%" fill="#f5f5f5"/>
-
-      <!-- zones -->
-      <rect x="240" y="88" width="760" height="280" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
-      <rect x="560" y="92" width="120" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="620" y="101" fill="rgba(45,49,66,0.40)" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">VIBE MCP PROCESS</text>
-
-      <rect x="496" y="408" width="488" height="120" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
-      <rect x="696" y="412" width="88" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="740" y="421" fill="rgba(45,49,66,0.40)" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">LOCAL DISK</text>
-
-      <!-- arrows -->
-      <line x1="200" y1="156" x2="270" y2="156" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="432" y1="156" x2="510" y2="156" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="692" y1="156" x2="766" y2="156" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="868" y1="192" x2="868" y2="262" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="868" y1="336" x2="868" y2="438" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="868" y1="584" x2="868" y2="514" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
-      <line x1="602" y1="192" x2="602" y2="438" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="352" y1="192" x2="352" y2="262" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <path d="M512,476 H360 Q352,476 352,468 V338" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
-
-      <!-- arrow labels -->
-      <rect x="208" y="136" width="56" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="236" y="145" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">TOOL CALL</text>
-      <rect x="452" y="136" width="40" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="472" y="145" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RULES</text>
-      <rect x="716" y="136" width="28" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="730" y="145" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RUN</text>
-      <rect x="876" y="220" width="48" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="880" y="229" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.06em">SIGNALS</text>
-      <rect x="876" y="380" width="64" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="880" y="389" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.06em">BARS · FUND</text>
-      <rect x="876" y="544" width="56" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="880" y="553" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.06em">FETCH ONCE</text>
-      <rect x="610" y="220" width="72" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="614" y="229" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.06em">TRIALS · OOS</text>
-      <rect x="360" y="220" width="64" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="364" y="229" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.06em">UPDATE VIEW</text>
-      <rect x="408" y="456" width="48" height="12" rx="2" fill="#f5f5f5"/>
-      <text x="432" y="465" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">POLL 1S</text>
-
-      <!-- nodes -->
-      <!-- Claude Code (input) -->
-      <rect x="40" y="120" width="160" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="40" y="120" width="160" height="72" rx="6" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
-      <rect x="48" y="126" width="28" height="12" rx="2" fill="transparent" stroke="rgba(122,131,153,0.40)" stroke-width="0.8"/>
-      <text x="62" y="135" fill="#7a8399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
-      <text x="120" y="160" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Claude Code</text>
-      <text x="120" y="176" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">guide · skills · hook</text>
-
-      <!-- MCP Server -->
-      <rect x="272" y="120" width="160" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="272" y="120" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-      <rect x="280" y="126" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
-      <text x="294" y="135" fill="rgba(45,49,66,0.8)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
-      <text x="352" y="160" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">MCP Server</text>
-      <text x="352" y="176" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">tools · text results</text>
-
-      <!-- Strategy Ledger (focal) -->
-      <rect x="512" y="120" width="180" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="512" y="120" width="180" height="72" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
-      <rect x="520" y="126" width="32" height="12" rx="2" fill="transparent" stroke="rgba(235,108,54,0.40)" stroke-width="0.8"/>
-      <text x="536" y="135" fill="rgba(235,108,54,0.9)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GATE</text>
-      <text x="602" y="160" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Strategy Ledger</text>
-      <text x="602" y="176" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">versions · trials · oos once</text>
-
-      <!-- Backtest Engine -->
-      <rect x="768" y="120" width="200" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="768" y="120" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-      <rect x="776" y="126" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
-      <text x="790" y="135" fill="rgba(45,49,66,0.8)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SIM</text>
-      <text x="868" y="160" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Backtest Engine</text>
-      <text x="868" y="176" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">next-open fills · TW costs</text>
-
-      <!-- Formula Engine -->
-      <rect x="768" y="264" width="200" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="768" y="264" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-      <rect x="776" y="270" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
-      <text x="792" y="279" fill="rgba(45,49,66,0.8)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CALC</text>
-      <text x="868" y="304" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Formula Engine</text>
-      <text x="868" y="320" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">causal factors · Rpt</text>
-
-      <!-- Dashboard -->
-      <rect x="272" y="264" width="160" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="272" y="264" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-      <rect x="280" y="270" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
-      <text x="294" y="279" fill="rgba(45,49,66,0.8)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UI</text>
-      <text x="352" y="304" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Dashboard</text>
-      <text x="352" y="320" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">display only · 5 tabs</text>
-
-      <!-- Workspace (store) -->
-      <rect x="512" y="440" width="180" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="512" y="440" width="180" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
-      <rect x="520" y="446" width="32" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
-      <text x="536" y="455" fill="rgba(79,93,117,0.9)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FILES</text>
-      <text x="602" y="480" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Workspace</text>
-      <text x="602" y="496" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">results · view · marks</text>
-
-      <!-- Data Layer (focal store) -->
-      <rect x="768" y="440" width="200" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="768" y="440" width="200" height="72" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
-      <rect x="776" y="446" width="32" height="12" rx="2" fill="transparent" stroke="rgba(235,108,54,0.40)" stroke-width="0.8"/>
-      <text x="792" y="455" fill="rgba(235,108,54,0.9)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DATA</text>
-      <text x="868" y="480" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Data Layer</text>
-      <text x="868" y="496" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">point-in-time cache</text>
-
-      <!-- External Sources -->
-      <rect x="768" y="584" width="200" height="72" rx="6" fill="#f5f5f5"/>
-      <rect x="768" y="584" width="200" height="72" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
-      <rect x="776" y="590" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.25)" stroke-width="0.8"/>
-      <text x="790" y="599" fill="rgba(45,49,66,0.6)" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
-      <text x="868" y="624" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Public Sources</text>
-      <text x="868" y="640" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Yahoo · FinMind · MOPS</text>
-
-      <!-- legend -->
-      <line x1="40" y1="688" x2="1000" y2="688" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
-      <text x="40" y="712" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">LEGEND</text>
-      <rect x="120" y="704" width="16" height="12" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
-      <text x="144" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">GUARDRAIL</text>
-      <rect x="248" y="704" width="16" height="12" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-      <text x="272" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">COMPONENT</text>
-      <rect x="376" y="704" width="16" height="12" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
-      <text x="400" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">STORE</text>
-      <rect x="480" y="704" width="16" height="12" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
-      <text x="504" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">EXTERNAL</text>
-      <line x1="600" y1="710" x2="632" y2="710" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <text x="640" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">CALL / DATA</text>
-      <line x1="736" y1="710" x2="768" y2="710" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
-      <text x="776" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">NETWORK</text>
-      <line x1="848" y1="710" x2="880" y2="710" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
-      <text x="888" y="713" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">READ-ONLY</text>
-    </svg>
+<line x1="40" y1="596" x2="1240" y2="596" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<text x="40" y="616" fill="#4f5d75" font-size="8" font-family="'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" letter-spacing="0.14em">LEGEND</text>
+<rect x="120" y="606" width="16" height="12" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="144" y="616" fill="#4f5d75" font-size="10" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">Component</text>
+<rect x="270" y="606" width="16" height="12" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="294" y="616" fill="#4f5d75" font-size="10" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">Port</text>
+<rect x="420" y="606" width="16" height="12" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+<text x="444" y="616" fill="#4f5d75" font-size="10" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">Storage</text>
+<rect x="570" y="606" width="16" height="12" rx="2" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+<text x="594" y="616" fill="#4f5d75" font-size="10" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">User</text>
+<line x1="720" y1="612" x2="748" y2="612" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="756" y="616" fill="#4f5d75" font-size="10" font-family="'Geist',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">Views</text>
+</svg>

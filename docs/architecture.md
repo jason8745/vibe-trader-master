@@ -2,23 +2,25 @@
 
 本文件說明 vibe-trader-master 的元件、資料流，以及防止前視、過度擬合與數字幻覺的機制分別落在哪一層。規格見 `docs/spec.md`，決策見 `docs/decisions.tsv`，協作規則見 `CLAUDE.md`。
 
-![vibe-trader-master system architecture](architecture.svg)
+![vibe-trader-master 架構：Client、Adapter、Application、Domain、Infrastructure 五層](architecture.svg)
 
 ## 元件與資料流
 
-| 元件 | 位置 | 職責 |
-|---|---|---|
-| Claude Code | 使用者的對話 session | 依 `guide.md`、6 個 skill 與 UserPromptSubmit hook 與使用者對話，只透過工具取得數字。 |
-| MCP Server | `src/vibe/mcp_server.py`、`text.py`、`starters.py` | 提供 28 個工具；所有回傳都是伺服器端排好格式的繁體中文文字。 |
-| Strategy Ledger | `src/vibe/strategies.py`、`store.py` | 策略版本、試驗次數、定稿與樣本外只看一次的規則。 |
-| Backtest Engine | `src/vibe/backtest.py` | 只做多，第 t 根收盤決策、第 t+1 根開盤成交，整股，台股手續費 0.1425% 與賣出證交稅 0.3%，鎖漲跌停延後成交。 |
-| Formula Engine | `src/vibe/formula.py`、`factors.py`、`indicators.py` | 因子與公式只用到當根為止的資料；`Rpt(x, n)` 依財報期別回溯。 |
-| Dashboard | `src/vibe/viewer/` | 瀏覽器每秒讀取 `/api/view`；只負責顯示與標記，不計算結論。 |
-| Workspace | 使用者選定的研究資料夾 | `strategies/<名稱>/`（各版本、`results.jsonl`、`curves/`）與 `.vibe/`（view.json、vibe.db、比較與回測紀錄）。 |
-| Data Layer | `src/vibe/data.py`、`fundamentals.py`、`chips.py` | 日線、營收、季報與籌碼，快取於 `~/.cache/vibe-trader-master`；基本面依法定期限決定可見日。 |
-| Public Sources | Yahoo、FinMind、MOPS | 僅允許 `plugin.json` 的 `network.hosts` 列出的主機。 |
+| 層 | 元件 | 位置 | 職責 |
+|---|---|---|---|
+| Client | Claude Code | 使用者的對話 session | 依 `guide.md`、6 個 skill 與 UserPromptSubmit hook 與使用者對話，只透過工具取得數字。 |
+| Adapter | MCP Server | `src/vibe/mcp_server.py`、`text.py` | 28 個工具；回傳伺服器端排好格式的繁體中文文字。 |
+| Adapter | Web Dashboard | `src/vibe/viewer/` | 瀏覽器每秒讀取 `/api/view`；只讀取已存的結果，不計算結論。 |
+| Application | Strategy Service | `src/vibe/strategies.py`、`compare.py` | 驗證與存版、樣本內測試、回測、定稿、診斷、多檔比較；樣本外只看一次的規則在這一層。 |
+| Domain | Rule Engine | `src/vibe/formula.py`、`factors.py`、`indicators.py`、`experiment.py` | 公式求值（只用到當根為止的資料）與訊號評分；不做 I/O。 |
+| Domain | Backtest Engine | `src/vibe/backtest.py` | 只做多，第 t 根收盤決策、第 t+1 根開盤成交，整股，台股手續費 0.1425% 與賣出證交稅 0.3%，鎖漲跌停延後成交；不做 I/O。 |
+| Port | MarketData | `src/vibe/market.py` | 服務層與 dashboard 取得日線、月營收、季報與法人買賣超的唯一介面；正式實作 `Live` 交由 `data.py`、`fundamentals.py`、`chips.py`，測試注入 fake。 |
+| Infrastructure | Repository | `src/vibe/repository.py`、`store.py`、`workspace.py` | 研究資料夾的檔案與 SQLite：策略版本、`results.jsonl`、權益曲線、檢視區間；試驗次數由紀錄推導。 |
+| External | 公開資料來源 | Yahoo、FinMind、MOPS | 僅允許 `plugin.json` 的 `network.hosts` 列出的主機；基本面依法定期限決定可見日。 |
 
-一次典型的請求如下：使用者在對話中描述想法；Claude 呼叫 `apply_strategy` 或 `backtest`；MCP Server 交由 Strategy Ledger 記錄試驗並檢查樣本外規則；Backtest Engine 以 Formula Engine 算出的訊號模擬交易；結果寫入 Workspace，並更新 `view.json`；Dashboard 讀到新版本後重繪；Claude 只引用工具回傳的文字回答使用者。
+依賴只往內：Domain 不 import 任何讀網路或檔案的模組；Strategy Service 經由 `market.source` 取資料、經由 Repository 讀寫紀錄。
+
+一次典型的請求如下：使用者在對話中描述想法；Claude 呼叫 `apply_strategy` 或 `backtest`；MCP Server 交給 Strategy Service；服務經 MarketData 載入資料，交給 Rule Engine 與 Backtest Engine 計算，把結果與試驗紀錄寫入 Repository，並更新 `view.json`；Dashboard 讀到新版本後重繪；Claude 只引用工具回傳的文字回答使用者。
 
 ## 規則在程式中的落點
 

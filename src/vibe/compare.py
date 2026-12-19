@@ -16,6 +16,7 @@ from pathlib import Path
 from vibe import backtest as B
 from vibe import data
 from vibe import formula as Fm
+from vibe import repository as Repo
 from vibe import strategies as S
 from vibe.workspace import state_dir
 
@@ -40,13 +41,13 @@ def _file(ws: Path, slug: str, version: int, kind: str, mode: str | None) -> Pat
 
 
 def _ref(ws: Path, name: str, version: int) -> dict:
-    vs = S.versions(ws, name)
+    vs = Repo.versions(ws, name)
     if not vs:
         raise CompareError(f"研究資料夾沒有策略 {name}；list_strategies 列出可用的代號。")
     v = version or vs[-1]
     if v not in vs:
         raise CompareError(f"〈{name}〉沒有 v{v}。")
-    return S.load(ws, name, v)
+    return Repo.load(ws, name, v)
 
 
 def _screen_row(ws, slug, version, symbol, end) -> dict:
@@ -234,8 +235,8 @@ def run(
                 f"screen 只用於訊號類策略；〈{against['name']}〉是 {other['kind']}。"
             )
     slugs = {name} | ({against["name"]} if against else set())
-    before = {s: S.trials(ws, s) for s in slugs}
-    total_before = S.trials(ws)
+    before = {s: Repo.trials(ws, s) for s in slugs}
+    total_before = Repo.trials(ws)
     m = mode if kind == "backtest" else None
     rows = _rows(ws, doc, name, resolved, kind, m, end)
     vs = None
@@ -254,10 +255,10 @@ def run(
         "against": vs,
         "against_rule": against_rule,
         "summary": summary(kind, rows, vs, against_rule),
-        "trials_added": S.trials(ws) - total_before,
-        "trials": {s: S.trials(ws, s) for s in slugs},
+        "trials_added": Repo.trials(ws) - total_before,
+        "trials": {s: Repo.trials(ws, s) for s in slugs},
         "trials_before": before,
-        "trials_total": S.trials(ws),
+        "trials_total": Repo.trials(ws),
         "at": dt.datetime.now().isoformat(timespec="seconds"),
     }
     f = _file(ws, name, doc["version"], kind, m)

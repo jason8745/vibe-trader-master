@@ -1,7 +1,7 @@
 """Text the MCP tools return (1.0.0: split from mcp_server, which registers the tools). Every
 number here comes from the computed results passed in; nothing is recomputed."""
 
-from vibe import data
+from vibe import data, market
 from vibe import experiment as X
 from vibe.fmt import num, pct
 from vibe.patterns.wyckoff import WYCKOFF
@@ -77,7 +77,7 @@ def _ranges_text(symbol, bars, lab, last) -> str:
     if not lab.ranges:
         return "區間：期間內沒有交易區間。"
     try:
-        inst = chips.institutional(symbol, bars.index[0].date().isoformat(), last)
+        inst = market.source.institutional(symbol, bars.index[0].date().isoformat(), last)
         reason = None
     except chips.ChipsUnavailable as e:
         inst, reason = None, f"籌碼資料暫時無法取得（原因：{e}）"

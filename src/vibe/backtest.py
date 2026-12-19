@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from vibe import answer, phase
-from vibe import fundamentals as F
+from vibe import formula as F
 
 # 2 (0.6.0): position rules act by their reduce flag (reduce lowers while holding, any other
 # only raises). Records without "engine" are 1; the rules hash and trial counts ignore it.

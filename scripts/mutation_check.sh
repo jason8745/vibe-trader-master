@@ -96,7 +96,7 @@ mutate src/vibe/answer.py '        out[a + 1 : z + 1] = ' '        out[a : z + 1
 mutate src/vibe/strategies.py 'stop = end if doc["kind"] == "marker" else X.day_before(oos)' 'stop = end' "in-sample loads (and lets windows run into) the out-of-sample"
 mutate src/vibe/strategies.py '        raise StrategyError(f"{slug} v{version} 已在 {symbol} 上定稿，樣本外只能檢視一次。")' '        pass' "a version is finalized twice"
 mutate src/vibe/strategies.py '    lo = int(bars.index.searchsorted(pd.Timestamp(oos)))' '    lo = 0' "the out-of-sample counts in-sample signals again"
-mutate src/vibe/strategies.py '    return len({k for s in slugs for r in results(ws, s) if (k := trial_key(r))})' '    return len([k for s in slugs for r in results(ws, s) if (k := trial_key(r))])' "the same look counts as a new trial"
+mutate src/vibe/repository.py '    return len({k for s in slugs for r in results(ws, s) if (k := trial_key(r))})' '    return len([k for s in slugs for r in results(ws, s) if (k := trial_key(r))])' "the same look counts as a new trial"
 mutate src/vibe/store.py '" WHERE status = '"'"'pending'"'"' ORDER BY id"' '" ORDER BY id"' "hook also injects discussed marks"
 mutate src/vibe/viewer/payload.py 'top_i = next((t for t in range(s, stop + 1) if lab.known[t].top is not None), None)' 'top_i = s if r.top is not None else None' "dashboard draws the range top before AR is confirmed"
 mutate src/vibe/viewer/payload.py 'p = _profile(bars, r["start_i"], t) if r else None' 'p = _profile(bars, r["start_i"], t + 1) if r else None' "dashboard profile includes the replay bar itself"

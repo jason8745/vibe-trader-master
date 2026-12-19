@@ -1,9 +1,6 @@
-"""Local strategies (0.4.0, docs/spec.md section 16.3): versioned JSON files in the research
-folder, tested against the answer key (vibe.answer).
-
-<workspace>/strategies/<slug>/v<N>.json   one version, written once, never changed
-<workspace>/strategies/<slug>/results.jsonl   append-only: one line per test or finalize
-<workspace>/indicators/<name>/v<N>.json   a custom indicator version
+"""The strategy service (0.4.0, docs/spec.md section 16.3): validates and saves versions, and
+tests, backtests, finalizes and diagnoses them against the answer key (vibe.answer). Versions
+and records are stored by vibe.repository; bars and reports come from vibe.market.
 
 A version pins every indicator it uses (name@vN) and keeps the expanded formula of each rule
 (the snapshot); tests run the snapshot only. The rules hash is computed from the snapshot, so a
@@ -24,38 +21,22 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vibe import answer, data, fundamentals, machine, phase
+from vibe import answer, fundamentals, machine, market, phase
 from vibe import experiment as X
 from vibe import formula as Fm
+from vibe import repository as Repo
 from vibe.indicators import BUILTIN
 from vibe.patterns.wyckoff import WYCKOFF
+from vibe.repository import StrategyError
 from vibe.starters import STARTERS
-from vibe.workspace import state_dir
 
 START = "2015-01-01"  # the strategy flow's fixed data start (reports say so)
 KINDS = ("signal", "phase", "marker")
-SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
 COLOR = re.compile(r"#[0-9a-fA-F]{6}")  # drawn into the page: nothing else gets through
 PHASE_SPLIT = "均線階段（src/vibe/phase.py，confirm 3、exit 3）"
 
 
-class StrategyError(ValueError):
-    pass
-
-
 # Indicators ------------------------------------------------------------------------------------
-
-
-def _ind_dir(ws: Path) -> Path:
-    return Path(ws) / "indicators"
-
-
-def indicator_versions(ws: Path) -> dict[str, dict[int, dict]]:
-    """name → version → {expr, source, note}; built-ins are v1."""
-    out = {k: {1: {"expr": e, "source": s, "note": n}} for k, (e, s, n) in BUILTIN.items()}
-    for f in sorted(_ind_dir(ws).glob("*/v*.json")):
-        out.setdefault(f.parent.name, {})[int(f.stem[1:])] = json.loads(f.read_text("utf-8"))
-    return out
 
 
 def add_indicator(
@@ -65,7 +46,7 @@ def add_indicator(
     version adds nothing: (that name@vN, False). Checked by parsing with every other indicator in
     scope (whitelist, names, cycles); the comparison is on the parsed formula, so spacing does
     not matter."""
-    vers = indicator_versions(ws)
+    vers = Repo.indicator_versions(ws)
     if name in vers:
         last = max(vers[name])
         nodes = Fm.resolve(_defs(vers) | {"__new__": expr})
@@ -74,9 +55,7 @@ def add_indicator(
     n = max(vers.get(name, {0: None})) + 1
     defs = _defs(vers) | {f"{name}@v{n}": expr, name: expr}
     Fm.resolve(defs)
-    d = _ind_dir(ws) / name
-    d.mkdir(parents=True, exist_ok=True)
-    _write_once(d / f"v{n}.json", {"name": name, "expr": expr, "source": source, "note": note})
+    Repo.write_indicator(ws, name, n, {"name": name, "expr": expr, "source": source, "note": note})
     return f"{name}@v{n}", True
 
 
@@ -117,54 +96,6 @@ def starters() -> list[dict]:
 
 
 # Storage ---------------------------------------------------------------------------------------
-
-
-def _dir(ws: Path, slug: str) -> Path:
-    if not SLUG.fullmatch(slug or ""):
-        raise StrategyError(f"策略代號只能用小寫英數與連字號：{slug!r}")
-    return Path(ws) / "strategies" / slug
-
-
-def _write_once(path: Path, obj) -> None:
-    with path.open("x", encoding="utf-8") as f:  # only ever added, never changed
-        json.dump(obj, f, ensure_ascii=False, indent=2)
-
-
-def versions(ws: Path, slug: str) -> list[int]:
-    return sorted(int(f.stem[1:]) for f in _dir(ws, slug).glob("v*.json"))
-
-
-def load(ws: Path, slug: str, version: int | None = None) -> dict:
-    vs = versions(ws, slug)
-    if not vs:
-        raise StrategyError(f"查無策略 {slug}。")
-    v = version or vs[-1]
-    if v not in vs:
-        raise StrategyError(f"策略 {slug} 沒有 v{v}；現有 {'、'.join(f'v{x}' for x in vs)}。")
-    return json.loads((_dir(ws, slug) / f"v{v}.json").read_text("utf-8")) | {"version": v}
-
-
-def list_strategies(ws: Path) -> list[dict]:
-    root = Path(ws) / "strategies"
-    out = []
-    for d in sorted(p for p in root.glob("*") if p.is_dir()):
-        vs = versions(ws, d.name)
-        if vs:
-            s = load(ws, d.name)
-            out.append({"slug": d.name, "name": s["name"], "kind": s["kind"], "versions": vs})
-    return out
-
-
-def results(ws: Path, slug: str) -> list[dict]:
-    f = _dir(ws, slug) / "results.jsonl"
-    if not f.exists():
-        return []
-    return [json.loads(x) for x in f.read_text("utf-8").splitlines() if x.strip()]
-
-
-def _append(ws: Path, slug: str, row: dict) -> None:
-    with (_dir(ws, slug) / "results.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 MAX_POSITION = 4
@@ -303,7 +234,7 @@ def _validate(spec: dict) -> None:
 def _snapshot(ws: Path, spec: dict) -> tuple[dict[str, str], dict[str, str]]:
     """(rule key → expanded formula, indicator pins). Names resolve to their latest version now
     unless written name@vN; later runs use the snapshot, never the names."""
-    vers = indicator_versions(ws)
+    vers = Repo.indicator_versions(ws)
     nodes = Fm.resolve(_defs(vers))
     pins, expanded = {}, {}
     for key, src in _formulas(
@@ -370,16 +301,13 @@ def save(ws: Path, slug: str, spec: dict, note: str) -> dict:
         raise StrategyError("請寫明這一版改了什麼（note）。")
     _validate(spec)
     expanded, pins = _snapshot(ws, spec)
-    d = _dir(ws, slug)
-    d.mkdir(parents=True, exist_ok=True)
-    v = (versions(ws, slug) or [0])[-1] + 1
     doc = {k: spec.get(k, "") for k in ("name", "kind", "source", "intent", "rules")}
     doc |= {k: spec[k] for k in ("exit", "position") if spec.get(k) is not None}
     doc |= {"note": note.strip(), "indicators": pins, "snapshot": expanded}
     doc["rules_hash"] = rules_hash(
         spec["kind"], spec["rules"], expanded, spec.get("exit"), spec.get("position")
     )
-    _write_once(d / f"v{v}.json", doc)
+    v = Repo.write_version(ws, slug, doc)
     return doc | {"version": v}
 
 
@@ -388,7 +316,7 @@ def apply_starter(ws: Path, key: str, slug: str | None = None) -> dict:
     if key not in STARTERS:
         raise StrategyError(f"查無初始策略 {key}；可用：{'、'.join(STARTERS)}。")
     slug = slug or key
-    if versions(ws, slug):
+    if Repo.versions(ws, slug):
         raise StrategyError(f"策略 {slug} 已存在；請改用它的版本，或另取代號。")
     return save(ws, slug, STARTERS[key], "由初始策略套用。")
 
@@ -522,7 +450,7 @@ def _score_signals(sigs, leg, ph, lo: int) -> list[dict]:
 def _bars(symbol: str, end: str, doc: dict | None = None, offline: bool = False):
     """Daily bars from START; with the fundamental columns when doc's formulas use any
     (bars.attrs["fund_missing"]: periods without a report). offline: cached pages only."""
-    return with_fund(data.load_bars(symbol, START, end), symbol, doc, offline)
+    return with_fund(market.source.bars(symbol, START, end), symbol, doc, offline)
 
 
 def with_fund(bars, symbol: str, doc: dict | None, offline: bool = False):
@@ -542,7 +470,7 @@ def _split(ws: Path, split: tuple[str, int] | None):
     plain name for the page)."""
     if split is None:
         return PHASE_SPLIT, phase.run, {}, "均線階段"
-    doc = load(ws, *split)
+    doc = Repo.load(ws, *split)
     if doc["kind"] != "phase":
         raise StrategyError(f"分列只能用階段類策略；〈{split[0]}〉是 {doc['kind']}。")
     label = f"〈{split[0]}〉v{doc['version']}（{doc['name']}）"
@@ -586,29 +514,6 @@ def _run(
     return {"signals": sigs, "split": label, "split_name": plain}
 
 
-def trials(ws: Path, slug: str | None = None) -> int:
-    """Distinct (rules hash, stock, kind, mode, period) looked at (0.7.0): an in-sample test is a
-    one-stock screen, a backtest a one-stock backtest, and compare adds one per stock, so the
-    same look counts once wherever it was run. One strategy's, or the whole research folder's.
-    Derived from the records at read time; the files are never rewritten."""
-    root = Path(ws) / "strategies"
-    slugs = [slug] if slug else [p.name for p in root.glob("*") if p.is_dir()]
-    return len({k for s in slugs for r in results(ws, s) if (k := trial_key(r))})
-
-
-def trial_key(r: dict) -> tuple | None:
-    """A record's trial: (rules hash, stock, kind, mode, period), or None for one that is not a
-    trial (a marker). A finalize is one too (1.0.0): tweak, new version, finalize again is a
-    new look, never free."""
-    if r["sample"] == "in":
-        return (r["rules_hash"], r["symbol"], "screen", None, "in")
-    if r["sample"] == "out":
-        return (r["rules_hash"], r["symbol"], "finalize", None, "out")
-    if r["sample"] == "backtest":
-        return (r["rules_hash"], r["symbol"], "backtest", r["mode"], r["period"])
-    return None
-
-
 def backtest(ws: Path, slug: str, version: int, symbol: str, end: str, mode: str, period: str):
     """Simulated trading (0.5.0). period "in": the in-sample, nothing after its last day loaded.
     "out": only a finalized version, once per version and stock, from the out-of-sample start
@@ -618,12 +523,12 @@ def backtest(ws: Path, slug: str, version: int, symbol: str, end: str, mode: str
     the end passed now is ignored, so the one look is always the window that was finalized."""
     from vibe import backtest as B
 
-    doc = load(ws, slug, version)
+    doc = Repo.load(ws, slug, version)
     B.check(doc, mode)
     if period not in ("in", "out"):
         raise B.BacktestError("period 須為 in（樣本內）或 out（樣本外）。")
     oos = X.oos_start(end)
-    rows = results(ws, slug)
+    rows = Repo.results(ws, slug)
     mine = [r for r in rows if r["version"] == doc["version"] and r["symbol"] == symbol]
     notes, seen = [], []
     if period == "out":
@@ -640,7 +545,7 @@ def backtest(ws: Path, slug: str, version: int, symbol: str, end: str, mode: str
         oos, end = fin[-1]["oos_start"], fin[-1]["end"]  # the finalized window, not this end
         bars = _bars(symbol, end, doc)
         lo = int(bars.index.searchsorted(pd.Timestamp(oos)))
-        seen = viewed_in(ws, symbol, oos, end)
+        seen = Repo.viewed_in(ws, symbol, oos, end)
         notes = [f"樣本外中 {a} 至 {b} 曾在調整時檢視過" for a, b in seen]
     else:
         bars = _bars(symbol, X.day_before(oos), doc)
@@ -678,86 +583,9 @@ def backtest(ws: Path, slug: str, version: int, symbol: str, end: str, mode: str
     }
     if "fund_missing" in bars.attrs:
         row["fund_missing"] = bars.attrs["fund_missing"]
-    _append(ws, slug, row)
-    _write_curve(curve_path(ws, slug, row), {"of": _curve_of(row), "curve": curve})
-    return row | {"trials": trials(ws, slug), "trials_total": trials(ws)}, curve
-
-
-def curve_path(ws: Path, slug: str, row: dict) -> Path:
-    """The equity curve of a backtest record (0.7.0): the latest per version, stock, mode and
-    period, so a compare row can show it without running anything. A later backtest of the
-    same key overwrites it, so the file names the record it belongs to (read_curve)."""
-    name = f"v{row['version']}-{row['symbol']}-{row['mode']}-{row['period']}.json"
-    return _dir(ws, slug) / "curves" / name
-
-
-def _write_curve(path: Path, curve: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(curve), "utf-8")
-    tmp.replace(path)
-
-
-def stored_for(ws: Path, symbol: str, prefer: dict | None = None) -> dict | None:
-    """The stock's latest stored backtest of the current engine (a compare row's, say), for the
-    回測 tab when nothing was shown there: the view's strategy first, else any. Read only: the
-    record with slug and name, and its curve; None when there is none."""
-    from vibe import backtest as B
-
-    found = []
-    for s in list_strategies(ws):
-        for r in results(ws, s["slug"]):
-            if (
-                r["sample"] == "backtest"
-                and r.get("symbol") == symbol
-                and r.get("engine", 1) == B.ENGINE
-                and "result" in r
-            ):
-                mine = bool(prefer) and (s["slug"], r["version"]) == (
-                    prefer["slug"],
-                    prefer["version"],
-                )
-                found.append((mine, r["at"], s["slug"], r))
-    for _, _, slug, row in sorted(found, key=lambda x: (x[0], x[1]), reverse=True):
-        if (curve := read_curve(ws, slug, row)) is not None:
-            return row | {
-                "slug": slug,
-                "name": load(ws, slug, row["version"])["name"],
-                "curve": curve,
-            }
-    return None
-
-
-def latest_backtest(ws: Path, slug: str, version: int, symbol: str, mode: str, period: str):
-    """The latest backtest record of the current engine with its stored curve (row["curve"],
-    None when the curve file is gone), or None: one from an older engine (no "engine": 1) is
-    never the latest. Read only. Trials and the out-of-sample once still count every record."""
-    from vibe import backtest as B
-
-    rows = [
-        r
-        for r in results(ws, slug)
-        if r["sample"] == "backtest"
-        and (r["version"], r["symbol"], r["mode"], r["period"]) == (version, symbol, mode, period)
-        and r.get("engine", 1) == B.ENGINE
-    ]
-    return rows[-1] | {"curve": read_curve(ws, slug, rows[-1])} if rows else None
-
-
-def _curve_of(row: dict) -> list:
-    return [row["at"], row["start"], row["end"]]
-
-
-def read_curve(ws: Path, slug: str, row: dict) -> dict | None:
-    """The stored curve of this record, or None when the file is gone or now holds a later
-    backtest's curve (1.0.0). A 0.7.0 file names no record and is taken as it is."""
-    try:
-        got = json.loads(curve_path(ws, slug, row).read_text("utf-8"))
-    except (OSError, ValueError):
-        return None
-    if "of" not in got:
-        return got
-    return got["curve"] if got["of"] == _curve_of(row) else None
+    Repo.append_result(ws, slug, row)
+    Repo.write_curve(ws, slug, row, curve)
+    return row | {"trials": Repo.trials(ws, slug), "trials_total": Repo.trials(ws)}, curve
 
 
 def test(ws: Path, slug: str, version: int | None, symbol: str, end: str, split=None) -> dict:
@@ -765,7 +593,7 @@ def test(ws: Path, slug: str, version: int | None, symbol: str, end: str, split=
     two calendar years before end). Appends a results line and returns it with the trial counts.
     split: (slug, version) of a phase strategy to split signal results by (default: the phase
     layer); the result names it."""
-    doc = load(ws, slug, version)
+    doc = Repo.load(ws, slug, version)
     oos = X.oos_start(end)
     # A marker is never scored: it counts over the whole period, as the dashboard draws it.
     stop = end if doc["kind"] == "marker" else X.day_before(oos)
@@ -787,19 +615,19 @@ def test(ws: Path, slug: str, version: int | None, symbol: str, end: str, split=
     }
     if "fund_missing" in bars.attrs:
         row["fund_missing"] = bars.attrs["fund_missing"]
-    _append(ws, slug, row)
+    Repo.append_result(ws, slug, row)
     if doc["kind"] != "marker":
-        row |= {"trials": trials(ws, slug), "trials_total": trials(ws)}
+        row |= {"trials": Repo.trials(ws, slug), "trials_total": Repo.trials(ws)}
     return row
 
 
 def finalize(ws: Path, slug: str, version: int, symbol: str, end: str, split=None) -> dict:
     """The out-of-sample, once per version and stock: data up to end, scored from oos_start on.
     The version can no longer change (it never could: a change is a new version)."""
-    doc = load(ws, slug, version)
+    doc = Repo.load(ws, slug, version)
     if doc["kind"] == "marker":
         raise StrategyError("標記類規則不評分，沒有定稿。")
-    rows = results(ws, slug)
+    rows = Repo.results(ws, slug)
     if not any(
         r["version"] == version and r["symbol"] == symbol and r["sample"] == "in" for r in rows
     ):
@@ -826,7 +654,7 @@ def finalize(ws: Path, slug: str, version: int, symbol: str, end: str, split=Non
     lo = int(bars.index.searchsorted(pd.Timestamp(oos)))
     notes = []
     for s in (p.name for p in (Path(ws) / "strategies").glob("*") if p.is_dir()):
-        for r in results(ws, s):
+        for r in Repo.results(ws, s):
             if r["symbol"] != symbol or (s, r["version"]) == (slug, version):
                 continue
             if r["sample"] == "out" and r["oos_start"] <= end and oos <= r["end"]:
@@ -841,7 +669,7 @@ def finalize(ws: Path, slug: str, version: int, symbol: str, end: str, split=Non
                     f"樣本外的一部分已在〈{s}〉v{r['version']} 的{what}（資料至 {r['end']}）中看過"
                 )
     notes = list(dict.fromkeys(notes))
-    seen = viewed_in(ws, symbol, oos, end)
+    seen = Repo.viewed_in(ws, symbol, oos, end)
     notes += [f"樣本外中 {a} 至 {b} 曾在調整時檢視過" for a, b in seen]
     row = {
         "version": version,
@@ -859,8 +687,12 @@ def finalize(ws: Path, slug: str, version: int, symbol: str, end: str, split=Non
     }
     if "fund_missing" in bars.attrs:
         row["fund_missing"] = bars.attrs["fund_missing"]
-    _append(ws, slug, row)
-    extra = {"trials": trials(ws, slug), "trials_total": trials(ws), "candidates": candidates(ws)}
+    Repo.append_result(ws, slug, row)
+    extra = {
+        "trials": Repo.trials(ws, slug),
+        "trials_total": Repo.trials(ws),
+        "candidates": Repo.candidates(ws),
+    }
     return row | extra
 
 
@@ -923,15 +755,6 @@ def badge(ins: dict, out: dict | None = None, seen: bool = False) -> str:
     return "沒有明顯優勢"
 
 
-def latest(ws: Path, slug: str, version: int, symbol: str, sample: str) -> dict | None:
-    rows = [
-        r
-        for r in results(ws, slug)
-        if r["version"] == version and r["symbol"] == symbol and r["sample"] == sample
-    ]
-    return rows[-1] if rows else None
-
-
 def in_sample_events(doc: dict, bars, symbol: str) -> list[tuple[int, str, bool]]:
     """(bar, rule, hit) of every counted signal, the same counting as _score_signals: for the
     dashboard's collapsed in-sample list only."""
@@ -984,62 +807,6 @@ def marker_stats(node, bars, style: str = "auto") -> dict:
 # finalize whose out-of-sample overlaps one says so and its badge is 樣本外（曾檢視）.
 
 
-def _vibe(ws: Path) -> Path:
-    d = state_dir(Path(ws))
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
-def record_view(
-    ws: Path, symbol: str, start: str, end: str, tool: str, slug=None, version=None
-) -> str | None:
-    """Records a range looked at; returns the one line to show when it reaches today's
-    out-of-sample (1.0.0), so spending part of it is never silent."""
-    oos = X.oos_start(dt.date.today().isoformat())
-    row = {
-        "symbol": symbol,
-        "start": start,
-        "end": end,
-        "tool": tool,
-        "slug": slug,
-        "version": version,
-    }
-    with (_vibe(ws) / "viewed.jsonl").open("a", encoding="utf-8") as f:
-        f.write(
-            json.dumps(
-                row | {"at": dt.datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False
-            )
-            + "\n"
-        )
-    return f"此區間含樣本外（自 {oos}），已記為檢視過。" if end >= oos else None
-
-
-def viewed_in(ws: Path, symbol: str, start: str, end: str) -> list[tuple[str, str]]:
-    """The parts of [start, end] looked at for this stock, merged and clipped."""
-    f = state_dir(Path(ws)) / "viewed.jsonl"
-    if not f.exists():
-        return []
-    spans = sorted(
-        (max(r["start"], start), min(r["end"], end))
-        for r in map(json.loads, f.read_text("utf-8").splitlines())
-        if r["symbol"] == symbol and r["start"] <= end and start <= r["end"]
-    )
-    out: list[list[str]] = []
-    for a, b in spans:
-        if out and a <= out[-1][1]:
-            out[-1][1] = max(out[-1][1], b)
-        else:
-            out.append([a, b])
-    return [tuple(x) for x in out]
-
-
-def candidates(ws: Path) -> int:
-    f = state_dir(Path(ws)) / "candidates.jsonl"
-    if not f.exists():
-        return 0
-    return sum(json.loads(x)["n"] for x in f.read_text("utf-8").splitlines() if x.strip())
-
-
 def _terms(node: Fm.Node) -> list[Fm.Node]:
     """The parts of an AND chain: each is one condition the user can read."""
     if node.kind == "and":
@@ -1062,12 +829,12 @@ def diagnose(ws: Path, slug: str, version: int, symbol: str, start: str, end: st
     """Each rule's conditions (the parts of its AND chain) bar by bar over [start, end], with the
     strategy's state or signals there: what held, what did not, and since when. Any kind, a
     marker too. Price formulas only: no leg of the answer key, no hit, no trial."""
-    doc = load(ws, slug, version)
+    doc = Repo.load(ws, slug, version)
     bars = _bars(symbol, end, doc)
     a, b = _span(bars, start, end)
     if b - a + 1 > MAX_DIAGNOSE:
         raise StrategyError(f"一次最多檢視 {MAX_DIAGNOSE} 個交易日；請縮短區間。")
-    oos_note = record_view(ws, symbol, start, end, "diagnose", slug, version)
+    oos_note = Repo.record_view(ws, symbol, start, end, "diagnose", slug, version)
     dates = [d.date().isoformat() for d in bars.index[a : b + 1]]
     rules = []
     nodes = _nodes(doc)
@@ -1162,9 +929,8 @@ def fit_stretch(ws: Path, symbol: str, start: str, end: str, through: str) -> di
                 }
             )
     n = len(phases) + len(signals)
-    with (_vibe(ws) / "candidates.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"symbol": symbol, "start": start, "end": end, "n": n}) + "\n")
-    oos_note = record_view(ws, symbol, start, end, "fit_stretch")
+    Repo.add_candidates(ws, {"symbol": symbol, "start": start, "end": end, "n": n})
+    oos_note = Repo.record_view(ws, symbol, start, end, "fit_stretch")
     phases.sort(key=lambda x: (-x["covered"], x["false_in_sample"]))
     # by the earliest signal inside the stretch; those with signals only before it come next,
     # those with none last

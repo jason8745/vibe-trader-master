@@ -7,8 +7,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vibe import data, phase
 from vibe import formula as Fm
+from vibe import market, phase
+from vibe import repository as Repo
 from vibe import strategies as S
 
 FIX = Path(__file__).parent / "fixtures"
@@ -30,7 +31,7 @@ def ws(tmp_path, monkeypatch):
         SEEN.append(end)
         return fixture(symbol).loc[start:end]
 
-    monkeypatch.setattr(data, "load_bars", load)
+    monkeypatch.setattr(market.source, "bars", load)
     return tmp_path
 
 
@@ -60,9 +61,9 @@ def test_versions_are_only_ever_added(ws):
     v1 = S.save(ws, "vol-up", SPEC, "第一版")
     assert v1["version"] == 1 and (ws / "strategies" / "vol-up" / "v1.json").exists()
     v2 = S.save(ws, "vol-up", SPEC | {"intent": "改寫說明"}, "只改說明")
-    assert v2["version"] == 2 and S.load(ws, "vol-up", 1)["intent"] == SPEC["intent"]
+    assert v2["version"] == 2 and Repo.load(ws, "vol-up", 1)["intent"] == SPEC["intent"]
     with pytest.raises(FileExistsError):
-        S._write_once(ws / "strategies" / "vol-up" / "v1.json", {})
+        Repo._write_once(ws / "strategies" / "vol-up" / "v1.json", {})
     with pytest.raises(S.StrategyError, match="note"):
         S.save(ws, "vol-up", SPEC, " ")
     stored = json.loads((ws / "strategies" / "vol-up" / "v1.json").read_text("utf-8"))
@@ -83,7 +84,7 @@ def test_versions_are_only_ever_added(ws):
 def test_bad_strategies_are_refused_before_anything_is_written(ws, change, msg):
     with pytest.raises((S.StrategyError, Fm.FormulaError), match=msg):
         S.save(ws, "bad", SPEC | change, "試試")
-    assert not S.versions(ws, "bad")
+    assert not Repo.versions(ws, "bad")
 
 
 def test_the_hash_ignores_names_and_follows_the_expanded_formula(ws):
@@ -125,7 +126,7 @@ def test_indicator_versions_are_pinned_and_snapshotted(ws):
     assert "EMA(" in old["snapshot"]["超賣"] and ", 5)" in old["snapshot"]["超賣"]
     assert ", 3)" in new["snapshot"]["超賣"]
     S.add_indicator(ws, "KD9_K", "EMA(RSV9, 7)", "口述", "更慢")  # v3 changes no saved version
-    assert S.load(ws, "kd", 2)["snapshot"] == new["snapshot"]
+    assert Repo.load(ws, "kd", 2)["snapshot"] == new["snapshot"]
     with pytest.raises(Fm.FormulaError, match="不能是"):
         S.add_indicator(ws, "Mean", "$close")
 
@@ -158,7 +159,7 @@ def test_garbage_after_the_cut_leaves_the_in_sample_result_unchanged(ws, monkeyp
     full = fixture("1101.TW")
     late = full.index >= "2024-11-27"
     full.loc[late, ["open", "high", "low", "close"]] *= 3.0
-    monkeypatch.setattr(data, "load_bars", lambda s, a_, b_: full.loc[a_:b_])
+    monkeypatch.setattr(market.source, "bars", lambda s, a_, b_: full.loc[a_:b_])
     assert S.test(ws, "vol-up", 1, "1101.TW", END)["result"] == a
 
 
@@ -184,7 +185,7 @@ def test_the_wyckoff_component_signals_on_confirmed_on(ws):
 
     S.apply_starter(ws, "wyckoff")
     b = fixture("1101.TW").loc[:"2024-11-26"]
-    doc = S.load(ws, "wyckoff")
+    doc = Repo.load(ws, "wyckoff")
     sigs = {label: days for label, _, days in S._signals(doc, b, "1101.TW")}
     lab = machine.run(b, WYCKOFF, "1101.TW")
     pos = {d.date().isoformat(): i for i, d in enumerate(b.index)}
@@ -206,7 +207,7 @@ def test_markers_count_bars_and_are_never_a_trial(ws):
     r = S.test(ws, "marks", 1, "1101.TW", END)
     m = r["result"]["markers"][0]
     assert m["rule"] == "漲幅 > 5%" and m["bars"] > 0 and m["count"] <= m["bars"]
-    assert "trials" not in r and S.trials(ws) == 0
+    assert "trials" not in r and Repo.trials(ws) == 0
     with pytest.raises(S.StrategyError, match="不評分"):
         S.finalize(ws, "marks", 1, "1101.TW", END)
 
@@ -217,7 +218,7 @@ def test_every_starter_saves_runs_and_passes_the_truncation_check(ws):
         S.apply_starter(ws, key)
         r = S.test(ws, key, 1, "1101.TW", END)
         assert r["result"], key
-    assert S.trials(ws) == len(S.STARTERS)
+    assert Repo.trials(ws) == len(S.STARTERS)
 
 
 def test_every_indicator_and_starter_is_documented():
@@ -322,7 +323,7 @@ def test_markers_count_over_the_whole_period_without_the_answer_key(ws, monkeypa
         END,
         "marker",
     )
-    assert checked and S.trials(ws) == 0
+    assert checked and Repo.trials(ws) == 0
     (m,) = row["result"]["markers"]
     (page,) = P._markers(ws, ["wk"], fixture("1101.TW").loc["2015-01-01":END], "1101.TW")
     assert m["style"] == page["style"] == "point" and m["count"] == page["count"] == len(
@@ -360,20 +361,22 @@ def test_diagnose_lists_conditions_and_states_only_and_records_the_stretch(ws, m
         len(c["held"]) == len(r["dates"]) for c in up["conditions"]
     )
     assert "leg" not in json.dumps(r) and "hit" not in json.dumps(r)
-    assert S.viewed_in(ws, "1101.TW", "2015-01-01", END) == [("2026-01-02", "2026-02-27")]
+    assert Repo.viewed_in(ws, "1101.TW", "2015-01-01", END) == [("2026-01-02", "2026-02-27")]
     with pytest.raises(S.StrategyError, match="最多"):
         S.diagnose(ws, "ma-phase", 1, "1101.TW", "2025-01-02", "2026-02-27")
 
 
 def test_fit_stretch_compares_starters_without_trials_and_counts_candidates(ws):
-    before = S.trials(ws)
+    before = Repo.trials(ws)
     r = S.fit_stretch(ws, "1101.TW", "2026-02-23", "2026-06-30", END)
     assert r["direction"] == "up" and r["compared"] == len(S.STARTERS)
     assert len(r["phases"]) == 4 and all(0 <= p["covered"] <= 1 for p in r["phases"])
     assert r["phases"] == sorted(r["phases"], key=lambda x: (-x["covered"], x["false_in_sample"]))
-    assert S.trials(ws) == before and S.candidates(ws) == len(S.STARTERS)
-    assert S.list_strategies(ws) == []  # none saved
-    assert S.viewed_in(ws, "1101.TW", "2026-01-01", "2026-12-31") == [("2026-02-23", "2026-06-30")]
+    assert Repo.trials(ws) == before and Repo.candidates(ws) == len(S.STARTERS)
+    assert Repo.list_strategies(ws) == []  # none saved
+    assert Repo.viewed_in(ws, "1101.TW", "2026-01-01", "2026-12-31") == [
+        ("2026-02-23", "2026-06-30")
+    ]
 
 
 def test_a_finalize_over_a_looked_at_stretch_says_so_and_is_never_held(ws):
@@ -383,7 +386,7 @@ def test_a_finalize_over_a_looked_at_stretch_says_so_and_is_never_held(ws):
     out = S.finalize(ws, "gap", 1, "1101.TW", END)
     assert out["viewed"] == [["2026-02-23", "2026-03-31"]] and out["candidates"] == len(S.STARTERS)
     assert "樣本外中 2026-02-23 至 2026-03-31 曾在調整時檢視過" in out["notes"]
-    ins = S.aggregate(S.latest(ws, "gap", 1, "1101.TW", "in")["result"]["signals"])
+    ins = S.aggregate(Repo.latest(ws, "gap", 1, "1101.TW", "in")["result"]["signals"])
     assert S.badge(ins, S.aggregate(out["result"]["signals"]), seen=True) == "樣本外（曾檢視）"
 
 
@@ -402,7 +405,7 @@ def test_fit_stretch_is_the_same_whatever_the_out_of_sample_prices(ws, monkeypat
     full = fixture("1101.TW")
     late = full.index >= "2024-11-27"
     full.loc[late, ["open", "high", "low", "close"]] *= np.linspace(0.3, 3, late.sum())[:, None]
-    monkeypatch.setattr(data, "load_bars", lambda s, x, y: full.loc[x:y])
+    monkeypatch.setattr(market.source, "bars", lambda s, x, y: full.loc[x:y])
     b = S.fit_stretch(ws, "1101.TW", "2023-06-01", "2023-09-29", END)
     assert a["phases"] == b["phases"] and a["signals"] == b["signals"]
 
