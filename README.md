@@ -79,6 +79,8 @@ claude plugin uninstall vibe@vibe-trader-master   # 移除；研究資料夾與�
 
 ### Dashboard
 
+![dashboard 的回測頁籤：台達電（2308）的指標、權益曲線與回撤](docs/media/demo-poster.jpg)
+
 頁首固定顯示股票、策略版本與狀態；左側五個頁籤：
 
 - **圖表**：K 線、成交量、籌碼分布、月營收與獲利率窗格、圖上標註；
@@ -146,6 +148,8 @@ dashboard 只負責顯示，所有操作都在對話中進行；要看什麼直�
 plugin 只連線到 `.claude-plugin/plugin.json` 的 `network.hosts` 列出的主機。
 
 ## 架構與文件
+
+![vibe-trader-master 架構：Client、Adapter、Application、Domain、Infrastructure 五層](docs/architecture.svg)
 
 - [系統架構](docs/architecture.md)：元件、資料流，以及防止前視、過度擬合與數字錯誤的機制落在哪一層；
 - [規格](docs/spec.md)、[決策紀錄](docs/decisions.tsv)、[更新紀錄](CHANGELOG.md)；
