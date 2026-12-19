@@ -5,9 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vibe import fundamentals
+from vibe import chips, fundamentals, market
 
-REAL_MONTHLY = fundamentals.monthly
 PAGES = Path(__file__).parent / "fixtures" / "mops"
 # ponytail: fixtures/1101.TW.csv is a real TWSE daily series used under the code 1101 only;
 # its prices are not 1101's. Expected numbers in the tests come from this file, not the market.
@@ -36,14 +35,27 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("VIBE_CONFIG", str(tmp_path / "config"))
     monkeypatch.delenv("VIBE_WORKSPACE", raising=False)
     monkeypatch.setattr("vibe.workspace.DEFAULT", tmp_path / "research")
-    # No network: no stock has fundamentals unless a test asks for the `mops` fixture.
-    monkeypatch.setattr(fundamentals, "monthly", _no_fund)
+    # No network: every test gets a fresh FakeMarket (set market.source.bars and so on to give
+    # it data); no stock has fundamentals unless a test asks for the `mops` fixture.
+    monkeypatch.setattr(market, "source", FakeMarket())
     monkeypatch.setattr(fundamentals, "_get", _no_network)
     return tmp_path
 
 
-def _no_fund(symbol, offline=False):
-    raise fundamentals.FundRefused("測試中不提供基本面")
+class FakeMarket:
+    """The tests' MarketData (vibe.market): no bars, no reports, no flows until a test sets
+    the method it needs."""
+
+    def bars(self, symbol, start, end):
+        raise AssertionError(f"this test gave no bars: {symbol}")
+
+    def monthly(self, symbol, offline=False):
+        raise fundamentals.FundRefused("測試中不提供基本面")
+
+    quarterly = monthly
+
+    def institutional(self, symbol, start, end):
+        raise chips.ChipsUnavailable("測試中不連線")
 
 
 def _no_network(url, body=None):
@@ -68,7 +80,8 @@ def mops(monkeypatch):
         f = PAGES / f"{mkt}_{name}.gz"
         return gzip.decompress(f.read_bytes()) if f.exists() else b""
 
-    monkeypatch.setattr(fundamentals, "monthly", REAL_MONTHLY)
+    market.source.monthly = market.Live().monthly  # the real parsing, on the saved pages
+    market.source.quarterly = market.Live().quarterly
     monkeypatch.setattr(fundamentals, "_get", get)
     monkeypatch.setattr(fundamentals, "GAP", 0.0)
     return asked

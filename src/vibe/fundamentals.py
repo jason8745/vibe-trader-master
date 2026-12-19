@@ -25,7 +25,8 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-from vibe import data
+from vibe import data, market
+from vibe.formula import PERIOD_COL, Q_PERIOD_COL
 
 URL = "https://mopsov.twse.com.tw/nas/t21/{mkt}/t21sc03_{roc}_{m}_{f}.html"
 FIRST = (2013, 1)  # ROC 102, the first IFRS year
@@ -35,13 +36,11 @@ BUSY = "查詢過於頻繁"
 RECENT = 60  # days after a deadline in which an empty page may still be filled: not cached
 MARKET = {"TW": "sii", "TWO": "otc"}
 REV = ("$rev", "$rev_yoy", "$rev_mom")
-PERIOD_COL = "rev_p"  # the report month on each bar, as year * 12 + month - 1
 QURL = "https://mopsov.twse.com.tw/mops/web/ajax_t163sb04"
 QBODY = (
     "encodeURIComponent=1&step=1&firstin=1&off=1&isQuery=Y&TYPEK={mkt}&year={roc}&season={q:02d}"
 )
 QFIELDS = ("$gm", "$opm", "$eps")
-Q_PERIOD_COL = "q_p"  # the report quarter on each bar, as year * 4 + quarter - 1
 QDUE = {1: (5, 15), 2: (8, 14), 3: (11, 14)}  # the annual report: 3/31 of the next year
 QCOLS = {  # our key → the column names it may have (the general-industry table)
     "rev": ("營業收入",),
@@ -428,8 +427,8 @@ def attach(
     fields = set(REV + QFIELDS) if fields is None else set(fields)
     out, table, gone = bars, {}, {}
     for group, names, load, build in (
-        ("rev", REV, monthly, revenue),
-        ("q", QFIELDS, quarterly, financials),
+        ("rev", REV, market.source.monthly, revenue),
+        ("q", QFIELDS, market.source.quarterly, financials),
     ):
         if fields & set(names):
             rows, todo = load(symbol, offline)
@@ -497,8 +496,8 @@ def for_symbol(symbol: str, index: pd.DatetimeIndex, offline: bool = True) -> di
     or None for one without fundamentals (an ETF, a financial company, nothing cached)."""
     try:
         out = {
-            "rev": reports(index, *monthly(symbol, offline)),
-            "q": qreports(index, *quarterly(symbol, offline)),
+            "rev": reports(index, *market.source.monthly(symbol, offline)),
+            "q": qreports(index, *market.source.quarterly(symbol, offline)),
         }
     except FundRefused:
         return None
@@ -532,11 +531,3 @@ def report_text(x: dict) -> str:
         return f"營收 {x['period']}：未取得（{x['vis']} 起無資料）"
     rev = "—" if math.isnan(x["rev"]) else f"{x['rev'] / 1e5:,.2f} 億元"
     return f"營收 {x['period']}（{x['vis']} 起可見）：{rev}，YoY {_p(x['yoy'])}，MoM {_p(x['mom'])}"
-
-
-def period_label(p: float, col: str = PERIOD_COL) -> str:
-    """rev_p → 「營收 2025-09」; q_p → 「財報 2025Q3」."""
-    p = int(p)
-    if col == Q_PERIOD_COL:
-        return f"財報 {p // 4}Q{p % 4 + 1}"
-    return f"營收 {p // 12}-{p % 12 + 1:02d}"

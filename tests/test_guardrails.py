@@ -8,6 +8,8 @@ import pytest
 
 from vibe import backtest as B
 from vibe import describe as D
+from vibe import market
+from vibe import repository as Repo
 from vibe import strategies as S
 
 FIX = Path(__file__).parent / "fixtures"
@@ -20,7 +22,7 @@ def real():
 @pytest.fixture
 def ws(tmp_path, monkeypatch):
     b = real()
-    monkeypatch.setattr("vibe.data.load_bars", lambda sym, a, z: b[(b.index >= a) & (b.index <= z)])
+    monkeypatch.setattr(market.source, "bars", lambda sym, a, z: b[(b.index >= a) & (b.index <= z)])
     return tmp_path / "ws"
 
 
@@ -141,9 +143,9 @@ def test_an_unaffordable_add_while_holding_resets_the_target_to_what_is_held():
 def test_a_finalize_counts_as_a_trial(ws):
     S.save(ws, "s", SPEC, "v1")
     S.test(ws, "s", 1, "1101.TW", "2026-11-27")
-    before = S.trials(ws, "s")
+    before = Repo.trials(ws, "s")
     out = S.finalize(ws, "s", 1, "1101.TW", "2026-11-27")
-    assert out["trials"] == before + 1 == S.trials(ws, "s")
+    assert out["trials"] == before + 1 == Repo.trials(ws, "s")
 
 
 # A7 ---------------------------------------------------------------------------------------------
@@ -171,4 +173,4 @@ def test_a_range_reaching_the_out_of_sample_says_it_is_recorded_as_viewed(ws, is
     assert later["oos_note"] == f"此區間含樣本外（自 {oos}），已記為檢視過。"
     earlier = S.diagnose(ws, "s", 1, "1101.TW", "2023-01-02", "2023-03-31")
     assert earlier["oos_note"] is None
-    assert S.record_view(ws, "1101.TW", "2020-01-01", "2020-02-01", "describe") is None
+    assert Repo.record_view(ws, "1101.TW", "2020-01-01", "2020-02-01", "describe") is None

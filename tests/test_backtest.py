@@ -7,6 +7,8 @@ import pandas as pd
 import pytest
 
 from vibe import backtest as B
+from vibe import market
+from vibe import repository as Repo
 from vibe import strategies as S
 
 FIX = Path(__file__).parent / "fixtures"
@@ -33,7 +35,7 @@ def script(plan):
 @pytest.fixture
 def ws(tmp_path, monkeypatch):
     b = real()
-    monkeypatch.setattr("vibe.data.load_bars", lambda sym, a, z: b[(b.index >= a) & (b.index <= z)])
+    monkeypatch.setattr(market.source, "bars", lambda sym, a, z: b[(b.index >= a) & (b.index <= z)])
     return tmp_path / "ws"
 
 
@@ -509,8 +511,8 @@ def test_an_old_engine_record_is_never_the_latest_and_a_rerun_adds_no_trial(ws):
     first, curve = S.backtest(ws, "s", 1, "1101.TW", END, "staged", "in")
     assert first["engine"] == B.ENGINE == 2
     _as_engine_1(ws, "s")
-    assert S.latest_backtest(ws, "s", 1, "1101.TW", "staged", "in") is None
-    old = S.results(ws, "s")[-1]
+    assert Repo.latest_backtest(ws, "s", 1, "1101.TW", "staged", "in") is None
+    old = Repo.results(ws, "s")[-1]
     assert (
         B.OLD_ENGINE
         in P.backtest_payload(old | {"curve": curve, "slug": "s", "name": "x"})["badges"]
@@ -518,7 +520,7 @@ def test_an_old_engine_record_is_never_the_latest_and_a_rerun_adds_no_trial(ws):
     again, _ = S.backtest(ws, "s", 1, "1101.TW", END, "staged", "in")
     assert again["trials"] == first["trials"]  # same hash, mode and period: no new trial
     assert again["rules_hash"] == first["rules_hash"]
-    assert S.latest_backtest(ws, "s", 1, "1101.TW", "staged", "in")["engine"] == 2
+    assert Repo.latest_backtest(ws, "s", 1, "1101.TW", "staged", "in")["engine"] == 2
     assert (
         B.OLD_ENGINE
         not in P.backtest_payload(again | {"curve": curve, "slug": "s", "name": "x"})["badges"]
@@ -533,7 +535,9 @@ def test_an_out_of_sample_look_used_under_the_old_engine_stays_used(ws):
         "symbol": "1101.TW",
         "oos_start": "2024-11-27",
     }
-    S._append(ws, "s", base | {"sample": "out", "end": END})
-    S._append(ws, "s", base | {"sample": "backtest", "mode": "full", "period": "out"})  # engine 1
+    Repo.append_result(ws, "s", base | {"sample": "out", "end": END})
+    Repo.append_result(
+        ws, "s", base | {"sample": "backtest", "mode": "full", "period": "out"}
+    )  # engine 1
     with pytest.raises(B.BacktestError, match="樣本外只能看一次"):
         S.backtest(ws, "s", 1, "1101.TW", END, "full", "out")

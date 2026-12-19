@@ -10,8 +10,9 @@ import webbrowser
 
 from mcp.server import MCPServer
 
-from vibe import __version__, data, factors, machine, store, workspace
+from vibe import __version__, data, factors, machine, market, store, workspace
 from vibe import experiment as X
+from vibe import repository as Repo
 from vibe.fmt import num, pct
 from vibe.patterns.wyckoff import WYCKOFF
 from vibe.text import (  # noqa: F401  (also the module's own names, as before)
@@ -125,7 +126,7 @@ def list_factors(wyckoff: bool = False) -> str:
 
 def _load(symbol, start, end):
     symbol = symbol.strip().upper()
-    bars = data.load_bars(symbol, start, end)
+    bars = market.source.bars(symbol, start, end)
     return symbol, bars, machine.run(bars, WYCKOFF, symbol)
 
 
@@ -141,7 +142,7 @@ def label(symbol: str, start: str, end: str, params: dict | None = None) -> str:
         return msg
     try:
         symbol = symbol.strip().upper()
-        bars = data.load_bars(symbol, start, end)
+        bars = market.source.bars(symbol, start, end)
         lab = machine.run(bars, WYCKOFF, symbol, params)
     except (data.DataError, ValueError) as e:
         return f"錯誤：{e}"
@@ -316,17 +317,16 @@ def show(
         return f"錯誤：{e}（dashboard 維持原狀）"
     except OSError as e:
         return f"錯誤：dashboard 無法啟動（{e}）。"
-    from vibe import strategies as S
 
     parts = [f"已顯示 {_name(view['symbol'])}，{view['start']} 至 {view['end']}"]
     st = view.get("strategy")
     if st:
-        doc = S.load(_ws(), st["slug"], st["version"])
+        doc = Repo.load(_ws(), st["slug"], st["version"])
         parts.append(f"策略：{doc['name']} v{st['version']}")
     else:
         parts.append("尚未套用策略（畫面只有 K 線）")
     if view.get("markers"):
-        names = [S.load(_ws(), m)["name"] for m in view["markers"]]
+        names = [Repo.load(_ws(), m)["name"] for m in view["markers"]]
         parts.append(f"標記：{'、'.join(names)}")
     if view["layers"]:
         parts.append(f"圖層：{'、'.join(viewer.LAYERS[k] for k in view['layers'])}")
@@ -350,8 +350,8 @@ def _fund_prefetch(symbol: str) -> list[str]:
 
     before = Fd.fetched[0]
     try:
-        rows, todo = Fd.monthly(symbol)
-        qrows, qtodo = Fd.quarterly(symbol)
+        rows, todo = market.source.monthly(symbol)
+        qrows, qtodo = market.source.quarterly(symbol)
     except Fd.FundRefused:
         return []
     except Fd.FundError as e:
@@ -373,7 +373,7 @@ def _result_text(slug: str, row: dict, ins: dict | None = None) -> str:
     """Totals only: no leg dates, no per-event dates."""
     from vibe import strategies as S
 
-    doc = S.load(_ws(), slug, row["version"])
+    doc = Repo.load(_ws(), slug, row["version"])
     head = f"〈{slug}〉v{row['version']}（{doc['name']}）・{_name(row['symbol'])}"
     res = row["result"]
     if "markers" in res:
@@ -413,7 +413,7 @@ def _result_text(slug: str, row: dict, ins: dict | None = None) -> str:
         out.append(f"分列依據：{res['split']}。")
     tried = f"已試 {row['trials']} 次；研究資料夾累計 {row['trials_total']} 次"
     if row["sample"] == "out":  # only a finalize names the candidates compared
-        tried += f"；另比較過 {row.get('candidates', S.candidates(_ws()))} 個候選"
+        tried += f"；另比較過 {row.get('candidates', Repo.candidates(_ws()))} 個候選"
     out.append(tried + "。")
     out += row.get("notes", [])
     out += _fund_line(row)
@@ -440,7 +440,7 @@ def _test_and_show(slug: str, version: int, verb: str) -> str:
     from vibe import viewer
 
     view = _view_now()
-    doc = S.load(_ws(), slug, version)
+    doc = Repo.load(_ws(), slug, version)
     phase_ref = {"slug": slug, "version": version} if doc["kind"] == "phase" else KEEP_PHASE
     today = dt.date.today().isoformat()
     if doc["kind"] == "marker":
@@ -487,7 +487,7 @@ def list_strategies() -> str:
 
     kind = {"phase": "階段類", "signal": "訊號類", "marker": "標記類"}
     out = ["初始策略："] + [f"- {x['key']}：{x['name']}（{kind[x['kind']]}）" for x in S.starters()]
-    mine = S.list_strategies(_ws())
+    mine = Repo.list_strategies(_ws())
     out += ["", "研究資料夾的策略："] + (
         [
             f"- {x['slug']}：{x['name']}（{kind[x['kind']]}），版本 {'、'.join(f'v{v}' for v in x['versions'])}"
@@ -497,7 +497,7 @@ def list_strategies() -> str:
     )
     from vibe.indicators import BUILTIN
 
-    custom = [k for k in S.indicator_versions(_ws()) if k not in BUILTIN]
+    custom = [k for k in Repo.indicator_versions(_ws()) if k not in BUILTIN]
     out += ["", "公式可直接以名稱引用的指標（內建）：" + "、".join(BUILTIN)]
     out += ["研究資料夾的自訂指標：" + ("、".join(custom) or "尚無")]
     return "\n".join(out)
@@ -516,9 +516,9 @@ def apply_strategy(name: str, version: int = 0) -> str:
 
     try:
         _view_now()
-        if name in S.STARTERS and not S.versions(_ws(), name):
+        if name in S.STARTERS and not Repo.versions(_ws(), name):
             S.apply_starter(_ws(), name)
-        v = version or S.versions(_ws(), name)[-1] if S.versions(_ws(), name) else 0
+        v = version or Repo.versions(_ws(), name)[-1] if Repo.versions(_ws(), name) else 0
         if not v:
             raise S.StrategyError(f"查無策略 {name}。")
         out = _test_and_show(name, v, "測試")
@@ -564,11 +564,11 @@ def finalize_strategy(name: str, version: int = 0) -> str:
 
     try:
         view = _view_now()
-        doc = S.load(_ws(), name, version or None)
+        doc = Repo.load(_ws(), name, version or None)
         version = doc["version"]
         split = None if doc["kind"] == "phase" else _split(view)
         row = S.finalize(_ws(), name, version, view["symbol"], dt.date.today().isoformat(), split)
-        ins = S.latest(_ws(), name, version, view["symbol"], "in")
+        ins = Repo.latest(_ws(), name, version, view["symbol"], "in")
         from vibe import viewer
 
         viewer.write_view(
@@ -603,8 +603,8 @@ def backtest(name: str, version: int = 0, mode: str = "full", period: str = "in"
 
     try:
         view = _view_now()
-        v = version or (S.versions(_ws(), name) or [0])[-1]
-        doc = S.load(_ws(), name, v or None)
+        v = version or (Repo.versions(_ws(), name) or [0])[-1]
+        doc = Repo.load(_ws(), name, v or None)
         row, curve = S.backtest(
             _ws(), name, doc["version"], view["symbol"], dt.date.today().isoformat(), mode, period
         )
@@ -729,7 +729,7 @@ def diagnose(start: str, end: str, name: str = "", version: int = 0) -> str:
         view = _view_now()
         shown = view.get("strategy")
         if name:
-            vs = S.versions(_ws(), name)
+            vs = Repo.versions(_ws(), name)
             if not vs:
                 raise ValueError(f"研究資料夾沒有策略 {name}；list_strategies 列出可用的代號。")
             on_screen = shown["version"] if shown and shown["slug"] == name else vs[-1]
@@ -806,7 +806,7 @@ def describe(
     try:
         view = _view_now()
         symbol = view["symbol"]
-        bars = data.load_bars(symbol, S.START, end)
+        bars = market.source.bars(symbol, S.START, end)
         a, b = S._span(bars, start, end)
         if b <= a:
             raise ValueError("區間至少要有兩個交易日。")
@@ -820,7 +820,7 @@ def describe(
     except (data.DataError, ValueError) as e:
         return f"錯誤：{e}"
     dates = [x.date().isoformat() for x in bars.index]
-    oos_note = S.record_view(_ws(), symbol, dates[a], dates[b], "describe")
+    oos_note = Repo.record_view(_ws(), symbol, dates[a], dates[b], "describe")
     how = (
         f"自動切段：區間內收盤 {pct(r['swing'])} 轉折（8% 與起日前 60 根日報酬標準差 3 倍取大者），"
         f"每段至少 {Dsc.MIN_LEG} 根；轉折以收盤判定，首段與末段以區間起訖為界、不是轉折點，"
@@ -887,7 +887,7 @@ def annotate(items: list[dict], replace: bool = True) -> str:
 
     try:
         view = _view_now()
-        bars = data.load_bars(view["symbol"], view["start"], view["end"])
+        bars = market.source.bars(view["symbol"], view["start"], view["end"])
         clean = []
         for x in items:
             if not isinstance(x, dict) or not str(x.get("title", "")).strip():
@@ -971,7 +971,7 @@ def fit_stretch(start: str, end: str) -> str:
 def _review_bars(symbol, end):
     from vibe import review as R
 
-    return data.load_bars(symbol, R.HISTORY_START, end)
+    return market.source.bars(symbol, R.HISTORY_START, end)
 
 
 @server.tool()

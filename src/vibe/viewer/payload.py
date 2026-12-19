@@ -13,8 +13,9 @@ import math
 import numpy as np
 import pandas as pd
 
-from vibe import chips, data, describe, machine, phase, store
+from vibe import chips, data, describe, machine, market, phase, store
 from vibe import factors as F
+from vibe import repository as Repo
 from vibe.backtest import ENGINE, OLD_ENGINE
 from vibe.fmt import num, pct
 from vibe.patterns.wyckoff import ACC, DIST, DOWN, QUOTES, UP, WYCKOFF
@@ -165,7 +166,7 @@ def stock_payload(
     ws, symbol: str, start: str, end: str, params: dict | None = None, phase_ref=None
 ) -> dict:
     symbol = symbol.strip().upper()
-    bars = data.load_bars(symbol, start, end)
+    bars = market.source.bars(symbol, start, end)
     lab = machine.run(bars, WYCKOFF, symbol, params)
     phases = phase_override(ws, {"phase": phase_ref, "symbol": symbol}, bars) or phase.run(
         bars, params
@@ -335,7 +336,7 @@ def _build(ws, symbol, bars, lab, phases=None) -> dict:
 
     inst, inst_reason = None, None
     try:
-        frame = chips.institutional(symbol, dates[0], dates[-1])
+        frame = market.source.institutional(symbol, dates[0], dates[-1])
         net = frame.reindex(bars.index)["total"]
         inst = [None if _nan(x) else round(float(x), 3) for x in net.cumsum().where(net.notna())]
     except chips.ChipsUnavailable as e:
@@ -458,7 +459,7 @@ def _markers(ws, slugs, bars, symbol) -> list[dict]:
 
     out, k = [], 0
     for slug in slugs:
-        doc = S.load(ws, slug)
+        doc = Repo.load(ws, slug)
         nodes, b = S._nodes(doc), S.with_fund(bars, symbol, doc, offline=True)
         for r in doc["rules"]:
             st = S.marker_stats(nodes[r["name"]], b, r.get("style", "auto"))
@@ -631,14 +632,14 @@ def strategy_payload(ws, view: dict, bars, label: str) -> dict:
         "band": None,  # an empty start: no phase band until a phase strategy is applied
     }
     if ph := view.get("phase"):
-        out["band"] = f"{S.load(ws, ph['slug'], ph['version'])['name']} v{ph['version']}"
+        out["band"] = f"{Repo.load(ws, ph['slug'], ph['version'])['name']} v{ph['version']}"
     ref = view.get("strategy")
     if not ref:
         return out | {"header": f"{label}・尚未套用策略", "kind": None}
-    doc = S.load(ws, ref["slug"], ref["version"])
+    doc = Repo.load(ws, ref["slug"], ref["version"])
     symbol = view["symbol"]
-    ins = S.latest(ws, ref["slug"], ref["version"], symbol, "in")
-    oos = S.latest(ws, ref["slug"], ref["version"], symbol, "out")
+    ins = Repo.latest(ws, ref["slug"], ref["version"], symbol, "in")
+    oos = Repo.latest(ws, ref["slug"], ref["version"], symbol, "out")
     state = "已定稿" if oos else "測試完成" if ins else "尚未在這檔測試"
     out |= {
         "header": f"{label}・{doc['name']} v{ref['version']}・{state}",
@@ -653,10 +654,10 @@ def strategy_payload(ws, view: dict, bars, label: str) -> dict:
             indent=1,
         ),
         "versions": [
-            {"v": v, "note": S.load(ws, ref["slug"], v).get("note", "")}
-            for v in reversed(S.versions(ws, ref["slug"]))
+            {"v": v, "note": Repo.load(ws, ref["slug"], v).get("note", "")}
+            for v in reversed(Repo.versions(ws, ref["slug"]))
         ][:8],
-        "score": _score(ins, oos, S.trials(ws, ref["slug"])),
+        "score": _score(ins, oos, Repo.trials(ws, ref["slug"])),
         # plain words on the page; the tool reply and the results file keep the parameters
         # from the result itself: the split it was scored with, not the band on screen now
         "split": _split_words(ins["result"]) if ins and "signals" in ins["result"] else None,
@@ -680,7 +681,7 @@ def phase_override(ws, view: dict, bars):
     ref = view.get("phase")
     if not ref:
         return None
-    doc = S.load(ws, ref["slug"], ref["version"])
+    doc = Repo.load(ws, ref["slug"], ref["version"])
     return S.phase_states(doc, S.with_fund(bars, view["symbol"], doc, offline=True))
 
 
@@ -693,8 +694,8 @@ def strategy_hits(ws, view: dict) -> dict:
     ref = view.get("strategy")
     if not ref or not view.get("symbol"):
         return {"rows": []}
-    doc = S.load(ws, ref["slug"], ref["version"])
-    ins = S.latest(ws, ref["slug"], ref["version"], view["symbol"], "in")
+    doc = Repo.load(ws, ref["slug"], ref["version"])
+    ins = Repo.latest(ws, ref["slug"], ref["version"], view["symbol"], "in")
     if doc["kind"] != "signal" or ins is None:
         return {"rows": []}
     bars = S._bars(view["symbol"], X.day_before(ins["oos_start"]), doc, offline=True)

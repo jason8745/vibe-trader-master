@@ -8,8 +8,9 @@ import pytest
 
 from vibe import backtest as B
 from vibe import compare as C
+from vibe import market, viewer
+from vibe import repository as Repo
 from vibe import strategies as S
-from vibe import viewer
 from vibe.viewer import payload as P
 
 FIX = Path(__file__).parent / "fixtures"
@@ -32,7 +33,7 @@ def ws(tmp_path, monkeypatch):
         b = cache.setdefault(sym, fixture(sym))
         return b[(b.index >= a) & (b.index <= z)]
 
-    monkeypatch.setattr("vibe.data.load_bars", load)
+    monkeypatch.setattr(market.source, "bars", load)
     return tmp_path / "ws"
 
 
@@ -54,7 +55,7 @@ TWO = {
 
 
 def lines(ws):
-    return sum(len(S.results(ws, s["slug"])) for s in S.list_strategies(ws))
+    return sum(len(Repo.results(ws, s["slug"])) for s in Repo.list_strategies(ws))
 
 
 def test_a_screen_runs_each_stock_on_the_single_stock_path_and_counts_per_stock(ws):
@@ -62,7 +63,7 @@ def test_a_screen_runs_each_stock_on_the_single_stock_path_and_counts_per_stock(
     rec = C.run(ws, "two", 0, STOCKS, "screen", "full", END)
     assert [r["symbol"] for r in rec["rows"]] == STOCKS and rec["mode"] is None
     for r in rec["rows"]:
-        single = S.latest(ws, "two", 1, r["symbol"], "in")["result"]["signals"]
+        single = Repo.latest(ws, "two", 1, r["symbol"], "in")["result"]["signals"]
         assert [x["n"] for x in r["rules"]] == [x["n"] for x in single]  # the same numbers
         assert r["total"]["disclosed"] == (r["total"]["n"] >= 10)
     shown = [r for r in rec["rows"] if r["total"]["disclosed"]]
@@ -75,7 +76,7 @@ def test_a_screen_runs_each_stock_on_the_single_stock_path_and_counts_per_stock(
     assert rec["trials_added"] == 3 and rec["trials"] == {"two": 3}  # one per stock
     again = C.run(ws, "two", 1, STOCKS, "screen", "full", END)
     assert again["trials_added"] == 0 and again["summary"] == rec["summary"]
-    assert S.trials(ws, "two") == 3
+    assert Repo.trials(ws, "two") == 3
 
 
 def test_against_rule_compares_each_other_rule_with_the_base_on_disclosed_stocks(ws):
@@ -116,7 +117,7 @@ def test_a_backtest_comparison_reports_against_buy_and_hold_and_stores_each_run(
         f"最大回撤小於買進持有：{sum(r['mdd'] > r['bh_mdd'] for r in ok)}／3",
     ]
     for r in ok:
-        row = S.latest_backtest(ws, "two", 1, r["symbol"], "full", "in")
+        row = Repo.latest_backtest(ws, "two", 1, r["symbol"], "full", "in")
         curve = row["curve"]
         assert row["engine"] == B.ENGINE and row["result"]["strategy"]["ret"] == r["ret"]
         assert curve["dates"][0] == row["first_tradable"]
@@ -157,11 +158,11 @@ def test_the_out_of_sample_stays_once_per_version_and_stock_through_compare(ws):
         "symbol": "1101.TW",
         "oos_start": "2024-11-27",
     }
-    S._append(ws, "two", base | {"sample": "out", "end": END})
-    S._append(ws, "two", base | {"sample": "backtest", "mode": "full", "period": "out"})
+    Repo.append_result(ws, "two", base | {"sample": "out", "end": END})
+    Repo.append_result(ws, "two", base | {"sample": "backtest", "mode": "full", "period": "out"})
     C.run(ws, "two", 0, STOCKS, "backtest", "full", END)
     C.run(ws, "two", 0, STOCKS, "screen", "full", END)
-    assert all(r.get("period", "in") == "in" for r in S.results(ws, "two")[2:])  # in-sample only
+    assert all(r.get("period", "in") == "in" for r in Repo.results(ws, "two")[2:])  # in-sample only
     with pytest.raises(B.BacktestError, match="樣本外只能看一次"):
         S.backtest(ws, "two", 1, "1101.TW", END, "full", "out")
     with pytest.raises(S.StrategyError, match="樣本外只能檢視一次"):
@@ -172,10 +173,10 @@ def test_a_row_click_only_reads_and_shows_the_stored_backtest(ws):
     S.save(ws, "two", TWO, "v1")
     rec = C.run(ws, "two", 0, STOCKS, "backtest", "full", END)
     viewer.set_compare(ws, rec["file"])
-    before, n = S.trials(ws), lines(ws)
+    before, n = Repo.trials(ws), lines(ws)
     got = viewer.open_compare_row(ws, "2330.TW")
     assert got == {"symbol": "2330.TW", "tab": "backtest"}
-    assert (S.trials(ws), lines(ws)) == (before, n)  # nothing ran
+    assert (Repo.trials(ws), lines(ws)) == (before, n)  # nothing ran
     view = viewer.read_view(ws)
     assert view["symbol"] == "2330.TW" and view["strategy"] == {"slug": "two", "version": 1}
     assert view["tab"] == "backtest"
@@ -190,7 +191,7 @@ def test_the_compare_and_empty_backtest_payloads_and_the_listing(ws):
     assert P.no_backtest(None) == {"none": "此股票尚未回測。"}
     rec = C.run(ws, "two", 0, STOCKS[:2], "backtest", "full", END)
     last = rec["rows"][1]
-    row = S.latest_backtest(ws, "two", 1, last["symbol"], "full", "in")
+    row = Repo.latest_backtest(ws, "two", 1, last["symbol"], "full", "in")
     viewer.write_backtest(ws, last["symbol"], {"slug": "two", "name": "突破與量"} | row)
     none = P.no_backtest(viewer.latest_backtest_file(ws))["none"]
     assert none.startswith("此股票尚未回測。最近一次回測：") and "突破與量 v1・全進全出" in none
@@ -227,7 +228,7 @@ def test_after_a_compare_backtest_the_stock_shows_its_stored_run_not_an_empty_ta
     rec = C.run(ws, "two", 0, STOCKS, "backtest", "full", END)
     viewer.write_view(ws, "2368.TW", "2015-01-01", END)  # shown directly, no row click
     assert viewer.read_backtest(ws, "2368.TW") is None
-    got = S.stored_for(ws, "2368.TW", viewer.read_view(ws).get("strategy"))
+    got = Repo.stored_for(ws, "2368.TW", viewer.read_view(ws).get("strategy"))
     page = P.backtest_payload(got, stored=True)
     assert page and "none" not in page
     assert page["title"].startswith("突破與量 v1・全進全出")
@@ -275,4 +276,4 @@ def test_the_tab_never_pairs_one_backtest_with_another_ones_curve(ws):
     shown = viewer.read_backtest(ws, "2330.TW")
     pair = (shown["result"], shown["curve"]) if shown else None
     assert pair in (None, (r1["result"], c1), (r2["result"], c2))
-    assert S.latest_backtest(ws, "two", 1, "2330.TW", "full", "in")["curve"] == c2
+    assert Repo.latest_backtest(ws, "two", 1, "2330.TW", "full", "in")["curve"] == c2

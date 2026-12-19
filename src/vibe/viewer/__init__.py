@@ -15,7 +15,8 @@ from functools import lru_cache, partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from vibe import __version__, data, machine, store
+from vibe import __version__, data, machine, market, store
+from vibe import repository as Repo
 from vibe.patterns.wyckoff import WYCKOFF
 from vibe.viewer import payload as P
 from vibe.workspace import state_dir
@@ -93,8 +94,6 @@ def write_view(
     draws the band (None: the phase layer); markers: marker strategy slugs. Each keeps the
     current view's value unless given, for the same stock only: another stock starts with no
     strategy, no markers and no Wyckoff overlay (0.4.4: only what is explained is shown)."""
-    from vibe import strategies as S
-
     old = read_view(ws)
     try:
         same = old.get("symbol") == data.resolve_symbol(symbol)
@@ -109,10 +108,10 @@ def write_view(
     markers = old.get("markers", []) if markers is KEEP else list(markers or [])
     for ref in (strategy, phase):
         if ref is not None:
-            S.load(ws, ref["slug"], ref["version"])  # raises when it does not exist
+            Repo.load(ws, ref["slug"], ref["version"])  # raises when it does not exist
     n = 0
     for slug in markers:
-        doc = S.load(ws, slug)
+        doc = Repo.load(ws, slug)
         if doc["kind"] != "marker":
             raise ValueError(f"〈{slug}〉不是標記類規則。")
         n += len(doc["rules"])
@@ -127,7 +126,7 @@ def write_view(
     _dates({"start": start, "end": end})
     params = machine.check_params(WYCKOFF, params)
     try:  # a code or period with no bars would leave the page on an error screen
-        if data.load_bars(symbol, start, end).empty:
+        if market.source.bars(symbol, start, end).empty:
             raise data.DataError(f"{symbol} 在 {start} 至 {end} 沒有資料。")
     except data.DataError as e:
         raise ValueError(str(e)) from None
@@ -229,7 +228,7 @@ def backtest_path(ws: Path, symbol: str) -> Path:
 
 def write_backtest(ws: Path, symbol: str, row: dict) -> None:
     """The backtest the tab shows for this stock: the record (with slug and name) only; its
-    curve stays in the one curve store (strategies.curve_path) and is read back from there."""
+    curve stays in the one curve store (repository.curve_path) and is read back from there."""
     path = backtest_path(ws, symbol)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
@@ -268,7 +267,7 @@ def current_compare(ws: Path) -> dict | None:
 
 def open_compare_row(ws: Path, symbol: str) -> dict:
     """A click on a 比較 row (0.7.0): show that stock with the compared strategy, and for a
-    backtest comparison its stored backtest (strategies.latest_backtest). Reads only: nothing
+    backtest comparison its stored backtest (repository.latest_backtest). Reads only: nothing
     is tested or backtested, so no trial is added."""
     from vibe import strategies as S
 
@@ -278,14 +277,14 @@ def open_compare_row(ws: Path, symbol: str) -> dict:
     row = next((r for r in rec["rows"] if r["symbol"] == symbol), None)
     if row is None or "refused" in row:
         raise ValueError(f"{symbol} 不在這張比較中，或該列被拒絕。")
-    doc = S.load(ws, rec["slug"], rec["version"])
+    doc = Repo.load(ws, rec["slug"], rec["version"])
     ref = {"slug": rec["slug"], "version": rec["version"]}
     view = read_view(ws)
     kw = {"strategy": ref} | ({"phase": ref} if doc["kind"] == "phase" else {})
     write_view(ws, symbol, view.get("start") or S.START, view.get("end") or rec["at"][:10], **kw)
     tab = "chart"
     if rec["kind"] == "backtest":
-        got = S.latest_backtest(ws, rec["slug"], rec["version"], symbol, rec["mode"], "in")
+        got = Repo.latest_backtest(ws, rec["slug"], rec["version"], symbol, rec["mode"], "in")
         if got and got["curve"] is not None:
             write_backtest(ws, symbol, {"slug": rec["slug"], "name": doc["name"]} | got)
             tab = "backtest"
@@ -294,15 +293,13 @@ def open_compare_row(ws: Path, symbol: str) -> dict:
 
 
 def read_backtest(ws: Path, symbol: str) -> dict | None:
-    from vibe import strategies as S
-
     try:
         row = json.loads(backtest_path(ws, symbol).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if "curve" in row:  # written before 1.0.0, with the curve inside
         return row
-    curve = S.read_curve(ws, row["slug"], row)
+    curve = Repo.read_curve(ws, row["slug"], row)
     return row | {"curve": curve} if curve is not None else None
 
 
@@ -363,14 +360,12 @@ class Handler(BaseHTTPRequestHandler):
                     {"workspace": str(ws), "version": __version__, "stocks": _stocks(ws)}
                 )
             if url.path == "/api/stock":
-                from vibe import strategies as S
-
                 sym = q["symbol"].upper()
                 view = read_view(ws)
                 view = view if view.get("symbol") == sym else {"symbol": sym}
                 start, end = _dates(q)
                 p = _stock(ws, sym, start, end, json.dumps(view.get("phase")), _params(q))
-                st = P.strategy_payload(ws, view, data.load_bars(sym, start, end), p["label"])
+                st = P.strategy_payload(ws, view, market.source.bars(sym, start, end), p["label"])
                 if not view.get("wyckoff"):  # not labelled in this analysis: never drawn
                     p = p | {"events": [], "ranges": [], "premise_exits": []}
                     p["profiles"] = [None] * len(p["dates"])
@@ -384,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
                         "notes": notes,
                         "backtest": P.backtest_payload(read_backtest(ws, sym))
                         or P.backtest_payload(
-                            S.stored_for(ws, sym, view.get("strategy")), stored=True
+                            Repo.stored_for(ws, sym, view.get("strategy")), stored=True
                         )
                         or P.no_backtest(latest_backtest_file(ws)),
                         "compare": P.compare_payload(current_compare(ws)),
@@ -440,11 +435,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _stocks(ws) -> list[str]:
-    from vibe import strategies as S
-
     syms = {m["symbol"] for m in store.list_marks(ws)}
-    for s in S.list_strategies(ws):
-        syms |= {r["symbol"] for r in S.results(ws, s["slug"])}
+    for s in Repo.list_strategies(ws):
+        syms |= {r["symbol"] for r in Repo.results(ws, s["slug"])}
     return sorted(syms)
 
 
