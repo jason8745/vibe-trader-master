@@ -5,6 +5,7 @@
 ## 未發布
 
 - 文件：README 的 demo 影片改為 GitHub 附件，可在頁面上直接播放（先前連到 repo 內的 mp4，GitHub 無法預覽，只能下載）。
+- 文件：README 的 Dashboard 一節附上回測頁籤的畫面，架構與文件一節附上架構圖。
 
 ## 1.0.0
 
