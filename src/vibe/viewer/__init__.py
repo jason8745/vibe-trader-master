@@ -178,6 +178,12 @@ def set_tab(ws: Path, tab: str, also: tuple[str, ...] = ()) -> None:
         _save_view(ws, view | {"tab": tab, "tab_rev": rev, "fresh": list(also)})
 
 
+def touch(ws: Path) -> None:
+    """A new rev only: the page fetches the stock again (for data that arrived later)."""
+    if view_path(ws).exists():
+        _save_view(ws, read_view(ws))
+
+
 def _save_view(ws: Path, view: dict) -> dict:
     view = view | {"rev": time.time_ns()}  # a new rev: the page redraws
     path = view_path(ws)

@@ -6,6 +6,8 @@ records what the user has seen. The look-ahead rules for the program and the rev
 
 import datetime as dt
 import os
+import threading
+import time
 import webbrowser
 
 from mcp.server import MCPServer
@@ -343,27 +345,54 @@ def show(
     return f"{head}\n" + "；".join(parts) + "。"
 
 
-def _fund_prefetch(symbol: str) -> list[str]:
-    """Fills the revenue page cache for the 營收 pane (the dashboard reads the cache only). An
-    ETF or a financial company has no pane and no line."""
-    from vibe import fundamentals as Fd
+PREFETCH_WAIT = 20.0  # seconds show waits for the MOPS pages before answering without them
+_prefetch: dict[str, tuple] = {}  # symbol → (thread, result box) of a download still running
 
-    before = Fd.fetched[0]
+
+def _fund_prefetch(symbol: str) -> list[str]:
+    """Fills the revenue page cache for the 營收 pane (the dashboard reads the cache only). The
+    first stock of a market downloads about two hundred pages (minutes), so the download runs
+    in a thread: show waits PREFETCH_WAIT seconds, then answers, and the page redraws when the
+    pages are in. An ETF or a financial company has no pane and no line."""
+    job = _prefetch.get(symbol)
+    if job is None or not job[0].is_alive():
+        box: dict = {}
+        job = (threading.Thread(target=_fund_fetch, args=(symbol, box, _ws()), daemon=True), box)
+        _prefetch[symbol] = job
+        job[0].start()
+    job[0].join(PREFETCH_WAIT)
+    if job[0].is_alive():
+        return [
+            "公開資訊觀測站的資料下載中（第一次查詢一個市場約需十多分鐘）；完成前營收與獲利率"
+            "窗格不顯示，完成後 dashboard 會自動補上，快取供之後所有股票共用"
+        ]
+    _prefetch.pop(symbol, None)
+    return job[1]["lines"]
+
+
+def _fund_fetch(symbol: str, box: dict, ws) -> None:
+    from vibe import fundamentals as Fd
+    from vibe import viewer
+
+    t0, before = time.monotonic(), Fd.fetched[0]
     try:
         rows, todo = market.source.monthly(symbol)
         qrows, qtodo = market.source.quarterly(symbol)
     except Fd.FundRefused:
-        return []
+        box["lines"] = []
     except Fd.FundError as e:
-        return [f"基本面資料暫時無法取得，營收與獲利率窗格不顯示（{e}）"]
-    out = []
-    if n := Fd.fetched[0] - before:
-        out.append(f"下載公開資訊觀測站頁面 {n} 頁（快取供之後所有股票共用）")
-    if m := Fd.missing(rows, todo):
-        out.append(f"月營收缺 {m} 個月（窗格留白）")
-    if m := Fd.missing(qrows, qtodo):
-        out.append(f"季財報缺 {m} 季（窗格留白）")
-    return out
+        box["lines"] = [f"基本面資料暫時無法取得，營收與獲利率窗格不顯示（{e}）"]
+    else:
+        out = []
+        if n := Fd.fetched[0] - before:
+            out.append(f"下載公開資訊觀測站頁面 {n} 頁（快取供之後所有股票共用）")
+        if m := Fd.missing(rows, todo):
+            out.append(f"月營收缺 {m} 個月（窗格留白）")
+        if m := Fd.missing(qrows, qtodo):
+            out.append(f"季財報缺 {m} 季（窗格留白）")
+        box["lines"] = out
+    if time.monotonic() - t0 >= PREFETCH_WAIT:  # show has answered without the panes
+        viewer.touch(ws)
 
 
 # Strategies (0.4.0, docs/spec.md section 16) ----------------------------------------------------

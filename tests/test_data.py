@@ -102,3 +102,18 @@ def test_a_bare_code_gets_its_market_suffix():
     assert data.resolve_symbol(otc["code"]) == otc["symbol"]
     with pytest.raises(data.DataError, match="search_stock"):
         data.resolve_symbol("9999999")
+
+
+def test_a_narrower_range_inside_a_cached_one_is_read_from_the_cache(offline, monkeypatch):
+    """Changing the period used to download again: the cache was keyed by the exact range."""
+    year = random_bars(n=250, start="2024-01-01").rename_axis("date")
+    monkeypatch.setattr(data, "_download", lambda *a: offline.append(a) or year)
+    data.load_bars("2330.TW", "2024-01-01", "2024-12-31")
+    got = data.load_bars("2330.TW", "2024-03-01", "2024-06-30")
+    assert len(offline) == 1
+    assert got.index[0] >= pd.Timestamp("2024-03-01") and got.index[-1] <= pd.Timestamp(
+        "2024-06-30"
+    )
+    pd.testing.assert_frame_equal(got, year.loc["2024-03-01":"2024-06-30"], check_freq=False)
+    data.load_bars("2330.TW", "2023-12-01", "2024-06-30")  # not covered: downloaded
+    assert len(offline) == 2

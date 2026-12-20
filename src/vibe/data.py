@@ -55,6 +55,7 @@ def load_bars(symbol: str, start: str, end: str) -> pd.DataFrame:
     """Daily bars, split-adjusted but not dividend-adjusted.
 
     Ranges that end before today (Taipei) are cached; a range touching today may still change.
+    A range inside a cached one is read from it, so narrowing the period never downloads again.
     A bar missing its open, high, low or close (an incomplete bar from the source) is dropped:
     one NaN close would break every rolling value and the page's JSON. A range with such a bar
     is never cached, and one cached that way (before 0.4.0) is fetched again, so the bar is
@@ -64,15 +65,23 @@ def load_bars(symbol: str, start: str, end: str) -> pd.DataFrame:
     if s > e:
         raise DataError(f"起日 {start} 晚於迄日 {end}。")
     path = cache_dir() / "ohlcv" / f"{symbol.upper()}_{s}_{e}.csv"
-    if path.exists():
-        cached = pd.read_csv(path, index_col="date", parse_dates=["date"])[list(BAR_COLUMNS)]
-        if len(_complete(cached)) == len(cached):
-            return cached
+    if path.exists() and (cached := _read(path)) is not None:
+        return cached
+    for f in path.parent.glob(f"{symbol.upper()}_*_*.csv"):  # a cached range that covers it
+        a, b = f.stem.removeprefix(f"{symbol.upper()}_").split("_")
+        if a <= str(s) and str(e) <= b and (cached := _read(f)) is not None:
+            return cached.loc[str(s) : str(e)]
     bars = _download(symbol, s, e).rename_axis("date")
     if e < dt.datetime.now(TAIPEI).date() and len(_complete(bars)) == len(bars):
         path.parent.mkdir(parents=True, exist_ok=True)
         bars.to_csv(path)
     return _complete(bars)
+
+
+def _read(path: Path) -> pd.DataFrame | None:
+    """A cached range, or None when it holds an incomplete bar (cached before 0.4.0)."""
+    cached = pd.read_csv(path, index_col="date", parse_dates=["date"])[list(BAR_COLUMNS)]
+    return cached if len(_complete(cached)) == len(cached) else None
 
 
 def _complete(bars: pd.DataFrame) -> pd.DataFrame:
