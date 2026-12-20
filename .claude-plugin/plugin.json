@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "vibe",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Turn trading ideas about Taiwan stocks into testable rules in conversation: adjust a strategy on the chart, backtest it with Taiwan costs, and check one idea across stocks, with point-in-time fundamentals and out-of-sample discipline. Wyckoff is one optional lens.",
   "author": {
     "name": "jason8745",

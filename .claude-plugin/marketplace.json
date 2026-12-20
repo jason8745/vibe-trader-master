@@ -10,7 +10,7 @@
       "name": "vibe",
       "source": "./",
       "description": "Taiwan stock strategy research and backtesting for Claude Code.",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ]
 }
