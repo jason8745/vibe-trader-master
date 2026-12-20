@@ -411,3 +411,36 @@ def test_the_compare_tool_writes_the_table_the_summary_and_the_tab(ws):
     assert viewer.read_view(ws)["tab"] == "compare"
     assert "〈ma-cross〉v1" in mcp_server.list_comparisons()
     assert mcp_server.compare("ma-cross", ["2330.TW"], kind="x").startswith("錯誤：kind")
+
+
+def test_a_long_first_download_does_not_hold_show(ws, monkeypatch):
+    """The first stock of a market downloads about two hundred MOPS pages (minutes). show used
+    to wait for all of them without a word; now it answers and the page redraws when done."""
+    import threading
+    import time
+
+    from vibe import viewer
+
+    gate, calls = threading.Event(), []
+
+    def slow(symbol, offline=False):
+        calls.append(symbol)
+        gate.wait(5)
+        return {}, []
+
+    monkeypatch.setattr(market.source, "monthly", slow)
+    monkeypatch.setattr(market.source, "quarterly", lambda s, offline=False: ({}, []))
+    monkeypatch.setattr(mcp_server, "PREFETCH_WAIT", 0.2)
+    viewer.write_view(ws, "1101.TW", "2025-01-01", "2025-03-01", None, None)
+    rev = viewer.read_view(ws)["rev"]
+    t0 = time.monotonic()
+    (line,) = mcp_server._fund_prefetch("1101.TW")
+    (again,) = mcp_server._fund_prefetch("1101.TW")  # still running: no second download
+    assert time.monotonic() - t0 < 2 and "下載中" in line and again == line
+    gate.set()
+    for _ in range(50):
+        if viewer.read_view(ws)["rev"] != rev:
+            break
+        time.sleep(0.05)
+    assert viewer.read_view(ws)["rev"] != rev  # the page redraws with the panes
+    assert calls == ["1101.TW"]

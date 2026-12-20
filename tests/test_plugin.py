@@ -120,3 +120,13 @@ def test_every_planted_bug_still_finds_its_code():
         _, file, old, new, label = words[i : i + 5]
         assert old in (ROOT / file).read_text(encoding="utf-8"), label
         assert old != new, label
+
+
+def test_the_guide_does_not_make_read_only_tools_avoid_the_out_of_sample():
+    """Claude avoided the last two years in describe and asked before looking, mixing up
+    look-ahead with a used-up out-of-sample. Read-only tools look at any period directly."""
+    guide = (ROOT / "src" / "vibe" / "guide.md").read_text(encoding="utf-8")
+    rule = next(line for line in guide.splitlines() if "前視偏差與樣本外是兩件事" in line)
+    for tool in ("`describe`", "`diagnose`", "`fit_stretch`", "`annotate`"):
+        assert tool in rule
+    assert "不迴避" in rule and "不先徵詢" in rule

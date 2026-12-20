@@ -18,6 +18,7 @@ import json
 import math
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -263,6 +264,16 @@ def quarterly(symbol: str, offline: bool = False) -> tuple[dict, list]:
 def _remember(sub: str, symbol: str, offline: bool, fn):
     """fn's result, remembered while no page was added (cached pages never change). An online
     run that left a recent empty page uncached is not remembered, so the next one fetches it."""
+    if offline:  # the dashboard reads the cache only: never waits for a download
+        return _remember_locked(sub, symbol, offline, fn)
+    with _lock:  # one download at a time: show's background thread and a tool may overlap
+        return _remember_locked(sub, symbol, offline, fn)
+
+
+_lock = threading.RLock()
+
+
+def _remember_locked(sub: str, symbol: str, offline: bool, fn):
     d = _dir() / sub
     today = dt.datetime.now(data.TAIPEI).date()
     pages = len(list(d.glob("*.html"))) if d.exists() else 0
