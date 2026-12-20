@@ -1,6 +1,6 @@
 [project]
 name = "vibe-trader-master"
-version = "1.0.0"
+version = "1.0.1"
 description = "Turn trading concepts into quantified, explainable and testable event definitions for Taiwan stocks: MCP tools, a state machine, experiments and a local dashboard."
 readme = "README.md"
 license = "MIT"

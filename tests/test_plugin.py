@@ -21,7 +21,7 @@ def test_versions_agree():
     from vibe import __version__
 
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
-    assert plugin["version"] == __version__ == market["plugins"][0]["version"] == "1.0.0"
+    assert plugin["version"] == __version__ == market["plugins"][0]["version"] == "1.0.1"
 
 
 SKILLS = ("start", "marks", "strategy", "concept", "learn")
